@@ -193,6 +193,12 @@ Entorno reproducible con Docker Desktop y Git Bash. Usa solo datos ficticios y n
    - la API en http://localhost:8787 y la web en http://localhost:8788.
 
    El script espera hasta que el frontend llega a la API.
+
+   Antes y después de levantar la API y la web ejecuta `node scripts/verificar-entorno.mjs previo|final`:
+   - **previo:** Docker, cada servicio, puertos 8787/8788 libres para el contenedor, `AUTH_SECRET` y migraciones;
+   - **final:** un inicio de sesión ficticio debe llegar a PostgreSQL y responder 401.
+
+   Si algo falta, termina con «Mentelyx NO está listo» e indica el comando que lo arregla.
 2. **Salud.** `curl http://localhost:8788/api/v1/salud` debe responder `estado: ok` con los 7 módulos.
 3. **Migraciones e índices** (solo la primera vez): `corepack pnpm db:migrate` (8 migraciones) y `node backend/scripts/preparar-mongo.mjs`.
 4. **Datos de demostración:** `node scripts/sembrar-demo.mjs http://127.0.0.1:8787`. Es idempotente y crea:

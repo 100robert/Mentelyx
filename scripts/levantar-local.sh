@@ -6,12 +6,16 @@ set -u
 export MSYS_NO_PATHCONV=1
 
 echo "1/3 Encendiendo contenedores…"
-docker start mentelyx-postgres-1 mentelyx-mongo-1 mentelyx-redis-1 mentelyx-redis-http-1 mentelyx-neon-wsproxy-1 mentelyx-build >/dev/null || {
-  echo "No se pudieron encender los contenedores. ¿Está abierto Docker Desktop?"; exit 1; }
+# Si algo no arranca (Docker cerrado, contenedor inexistente, puerto ocupado), la comprobación previa dice qué y cómo.
+docker start mentelyx-postgres-1 mentelyx-mongo-1 mentelyx-redis-1 mentelyx-redis-http-1 mentelyx-neon-wsproxy-1 mentelyx-build >/dev/null 2>&1
 for _ in $(seq 1 30); do
-  [ "$(docker ps --filter name=mentelyx-postgres-1 --format '{{.Status}}' | grep -c healthy)" = "1" ] && break
+  [ "$(docker ps --filter name=mentelyx-postgres-1 --format '{{.Status}}' 2>/dev/null | grep -c healthy)" = "1" ] && break
+  docker info >/dev/null 2>&1 || break
   sleep 2
 done
+# Docker, cada servicio, puertos 8787/8788, AUTH_SECRET y migraciones. Antes solo se miraba /salud, que no toca las
+# bases: el arranque podía anunciar «listo» y luego fallar el registro y el inicio de sesión.
+node scripts/verificar-entorno.mjs previo || exit 1
 
 responde() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1" 2>/dev/null)" = "200" ]; }
 
@@ -32,7 +36,9 @@ fi
 for _ in $(seq 1 40); do responde http://127.0.0.1:8788/api/v1/salud && break; sleep 3; done
 for ruta in / /auth/ingresar /planes; do curl -s -o /dev/null "http://127.0.0.1:8788$ruta"; done
 
-if responde http://127.0.0.1:8788/ && responde http://127.0.0.1:8787/api/v1/salud && responde http://127.0.0.1:8788/api/v1/salud; then
+# Además de /salud, un inicio de sesión ficticio debe llegar a PostgreSQL (401), no fallar (5xx) ni quedarse en la web.
+if responde http://127.0.0.1:8788/ && responde http://127.0.0.1:8787/api/v1/salud && responde http://127.0.0.1:8788/api/v1/salud \
+  && node scripts/verificar-entorno.mjs final; then
   cat <<'RUTAS'
 
 Mentelyx está listo:

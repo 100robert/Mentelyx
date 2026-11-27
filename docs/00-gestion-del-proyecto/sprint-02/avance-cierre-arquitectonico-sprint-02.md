@@ -1400,3 +1400,48 @@ Si 8787 u 8788 ya están ocupados por procesos del host (`workerd` o `next dev` 
 6. Siguen abiertos los pendientes de la sección 26: *pooling* y repetición de los EQ, R2, `workers.dev`, CPU de Workers Free y Atlas desde Workers.
 
 **Siguiente tarea (Codex):** recuperar y validar en el navegador el registro, el inicio de sesión y las sesiones (incluidos el cierre de sesión y la expiración), con la pila de Docker levantada y cuentas ficticias. Debe registrar el resultado real en este documento.
+
+## 28. Autenticación y entorno de desarrollo local (27/11/2026, Claude Code)
+
+**Base:** `main` = `origin/main` = `4ca9573`. Solo bases locales de Docker. `backend/.dev.vars` contiene únicamente `AUTH_SECRET` y `wrangler.jsonc` apunta a 127.0.0.1. `.dev.vars.externo` (Neon y Atlas) no se usó.
+
+**Verificación en el navegador** (Chrome DevTools, contexto aislado, `http://localhost:8788`, cuenta `navegador-01@example.test`):
+1. Registro: 201 y redirección a `/inicio`.
+2. Inicio de sesión desde el formulario: lleva a `/inicio`.
+3. La sesión persiste al recargar (`/auth/sesion` 200). La cookie es HttpOnly: no es visible desde JS.
+4. Recurso protegido: `/cuenta/me` 200.
+5. Cierre de sesión con CSRF: 200. Después, `/cuenta/me` 401.
+6. Logout sin CSRF o con CSRF inválido: 403.
+
+Además, `humo-e2e.mjs`: 16/16 por API.
+
+**Causa raíz** (tres hipótesis comprobadas):
+- **H1, descartada:** `getCloudflareContext` funciona en `next dev`.
+- **H2, confirmada:** `levantar-local.sh` daba el entorno por listo con `/salud`, que no consulta ninguna base (`backend/src/app.ts:179`), y con cualquier proceso que respondiera en 8787/8788. Con Docker o PostgreSQL caídos, o con servidores del host ocupando los puertos (situación real a las 15:40: Docker apagado y 8787/8788 con `workerd` y `next dev` del host), anunciaba «listo» y luego fallaban el registro y el inicio de sesión. Con `next dev` sin la API en el mismo equipo, `/api/v1/*` responde 503 «Worker "mentelyx-api" not found» (reproducido en 8798).
+- **H3, sin defecto de código:** con PostgreSQL inaccesible, el registro responde un 503 `SERVICIO_NO_DISPONIBLE` controlado.
+
+El código de autenticación (Better Auth, cookies, CSRF y Origin) funciona y no se modificó. No hace falta ningún cambio de arquitectura.
+
+**Solución:**
+- `scripts/verificar-entorno.mjs`, con las reglas puras en `scripts/entorno/reglas.mjs`. Sin dependencias nuevas.
+  - `previo`: Docker, los 5 servicios y su salud, `mentelyx-build`, puertos 8787/8788 ocupados por procesos ajenos, `AUTH_SECRET` (solo longitud y marcador; el valor no sale del contenedor) y migraciones (archivos `.sql` frente a `drizzle.__drizzle_migrations`).
+  - `final`: inicio de sesión ficticio por `http://localhost:8788`, que debe responder 401.
+  - Cada fallo dice qué falta y qué comando lo arregla.
+- `levantar-local.sh` las llama antes y después de levantar la API y la web.
+- Los scripts raíz `build` y `test:workers` usan `corepack pnpm`.
+- Jest transforma `.mjs`.
+- README, paso 1, actualizado.
+
+**Pruebas:**
+- Regresión del defecto: `tests/jest/entorno-arranque.test.ts`, 8/8.
+- `levantar-local.sh` completo, con las comprobaciones previa y final en OK.
+- Regresión final (Docker en marcha): `typecheck` OK; `lint` 0 errores; Vitest unitarias 190/190, **integración 62/62** y **Workers 5/5** (con `corepack pnpm test:workers` desde la raíz); Jest 8 suites, 71/71.
+- **No ejecutadas:**
+  - el arranque con un fallo real provocado (Docker cerrado, puerto ocupado o migración pendiente); está cubierto por las pruebas de las reglas;
+  - `flujos-v1-e2e.mjs`;
+  - OpenNext `build:worker` en Windows.
+
+**Pendiente:**
+- `mentelyx-build` sirve su propia copia en `/app`, que no se monta desde el repositorio. Le faltan 2 archivos de `main`: `preparaciones-v1.use-cases.ts` (corrección de `procedencia`) y `shared/http.ts` (503 de EQ-20). Hay que sincronizarlo y recompilar antes de la demo.
+- El sondeo final cuenta como un intento en el límite de inicio de sesión (≤ 120 por minuto e IP).
+- Sin push: commits locales en `main`.

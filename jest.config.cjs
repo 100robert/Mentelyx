@@ -12,7 +12,8 @@ module.exports = {
   roots: ['<rootDir>/tests/jest'],
   testMatch: ['**/*.test.ts'],
   transform: {
-    '^.+\\.(t|j)sx?$': ['@swc/jest', { jsc: { parser: { syntax: 'typescript' }, target: 'es2022' }, module: { type: 'commonjs' } }],
+    // .mjs: reglas puras de los scripts (p. ej. scripts/entorno/reglas.mjs), transformadas igual que el resto.
+    '^.+\\.(t|j)sx?$|^.+\\.mjs$': ['@swc/jest', { jsc: { parser: { syntax: 'typescript' }, target: 'es2022' }, module: { type: 'commonjs' } }],
   },
   moduleNameMapper: {
     '^@mentelyx/contratos$': '<rootDir>/packages/contratos/src/index.ts',
