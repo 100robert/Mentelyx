@@ -1,19 +1,18 @@
 # Project-specific ignore patterns
 mentelyx-skills.zip
 
-# Local installation helpers (shared instructions AGENTS.md, CLAUDE.md and project skills are versioned)
+# Local installation helpers
 /AGENTS-mentelyx.example.md
 /INSTALACION.md
 /instalar-mentelyx.ps1
 
-# Local AI tool configuration: only the shared project skills are versioned
-/.claude/*
-!/.claude/skills/
-/.agents/*
-!/.agents/skills/
-# Skills de terceros: solo locales (se versionan únicamente las mentelyx-*)
-/.claude/skills/hallmark/
-/.claude/skills/cli-hub-meta-skill/
+# Instrucciones, skills y configuración de agentes de IA: solo locales, nunca se versionan
+/.claude/
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/mentelyx-ai-setup-README.md
+/mentelyx-copilot/
 /skills-lock.json
 /.hallmark/
 /.codex/
