@@ -7,7 +7,7 @@ import { experiencia } from '../catalogo';
  * Una experiencia en el espacio educativo: contenido preparado y rotulado como ejemplo (no es IA), recorrido guiado local
  * y el Tutor real a un lado. Lo que se pregunta se guarda como una sesión de verdad.
  */
-export function ExperienciaVista({ clave, disponibles }: { clave: string; disponibles?: { recurso: string; cantidad: number } }) {
+export function ExperienciaVista({ clave, disponibles }: { clave: string; disponibles?: Array<{ recurso: string; cantidad: number }> }) {
   const e = experiencia(clave);
   if (!e) return null;
   return (
@@ -18,7 +18,7 @@ export function ExperienciaVista({ clave, disponibles }: { clave: string; dispon
       rotuloContenido="Ejemplo ilustrativo: contenido preparado por Mentelyx, no generado por IA. Tus preguntas al Tutor sí son reales y se guardan como una sesión."
       bloques={e.bloques}
       pizarra={e.pizarra}
-      tutor={{ superficie: 'LECCION', contexto: e.contexto, ...(disponibles ? { disponibles } : {}) }}
+      tutor={{ superficie: 'LECCION', contexto: e.contexto, ...(disponibles?.length ? { disponibles } : {}) }}
       {...(e.recorrido ? { recorrido: e.recorrido } : {})}
       {...(e.vinculos ? { vinculos: e.vinculos } : {})}
     />

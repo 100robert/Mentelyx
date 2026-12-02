@@ -55,7 +55,15 @@ export type SesionTema = { id: string; titulo: string; actualizadaEn: string };
 type Panel = 'sesiones' | 'conversacion' | 'fuentes' | 'referencias' | 'tema';
 type Ultima = { modo: string; etiqueta: string; avisos: string[] };
 
-const NOMBRE_RECURSO: Record<string, string> = { CONSULTA_GENERAL: 'consultas generales', CONSULTA_TECNICA: 'consultas técnicas' };
+/** «Te quedan 60 consultas generales y 15 técnicas este mes.»; tras una respuesta, dice qué tipo usó. */
+function textoSaldos(saldos: Record<string, number>, ultimo: string | null) {
+  const g = saldos.CONSULTA_GENERAL;
+  const t = saldos.CONSULTA_TECNICA;
+  const partes = [g !== undefined ? `${g} ${g === 1 ? 'consulta general' : 'consultas generales'}` : null, t !== undefined ? `${t} ${t === 1 ? 'técnica' : 'técnicas'}` : null].filter(Boolean);
+  if (!partes.length) return null;
+  const uso = ultimo ? ` (la última usó una ${ultimo === 'CONSULTA_TECNICA' ? 'técnica' : 'general'})` : '';
+  return `Te quedan ${partes.join(' y ')} este mes${uso}.`;
+}
 const MODOS_FUENTE: Record<RespuestaTutor['modoFuentes'], string> = { FUNDAMENTADA: 'Según tus fuentes', MIXTA: 'Tus fuentes y explicación general', GENERAL: 'Explicación general' };
 const ESTADOS_FUENTE: Record<string, string> = { LISTA: 'Lista para el Tutor', PENDIENTE: 'En cola', INDEXANDO: 'Leyendo…', FALLIDA: 'No se pudo leer' };
 const FONDOS: Array<[Fondo, string]> = [
@@ -96,7 +104,8 @@ export function EspacioEstudio(props: {
     conversacionId?: string;
     expiraEn?: string;
     contexto?: string;
-    disponibles?: { recurso: string; cantidad: number };
+    /** Consultas que quedan este mes, por tipo (generales y técnicas). */
+    disponibles?: { recurso: string; cantidad: number } | Array<{ recurso: string; cantidad: number }>;
     preguntaInicial?: string;
     examen?: { preparacionId: string; temaId: string };
   };
@@ -160,7 +169,9 @@ export function EspacioEstudio(props: {
   const [error, setError] = useState<ErrorTutor | null>(null);
   const [cancelada, setCancelada] = useState(false);
   const [ultima, setUltima] = useState<Ultima | null>(recuerdo?.ultima ?? null);
-  const [disponibles, setDisponibles] = useState(props.tutor.disponibles);
+  // Saldos por tipo: así el contador no «cambia de tipo» cuando una pregunta usa una consulta técnica.
+  const [saldos, setSaldos] = useState<Record<string, number>>(() => Object.fromEntries((Array.isArray(props.tutor.disponibles) ? props.tutor.disponibles : props.tutor.disponibles ? [props.tutor.disponibles] : []).map((d) => [d.recurso, d.cantidad])));
+  const [ultimoRecurso, setUltimoRecurso] = useState<string | null>(null);
   const [textoElegido, setTextoElegido] = useState('');
   const [sinFoco, setSinFoco] = useState(false);
   const [sinTrabajo, setSinTrabajo] = useState(false);
@@ -330,7 +341,8 @@ export function EspacioEstudio(props: {
         if (nombradas.length) setComentadas((m) => new Map([...m, ...nombradas.map((e) => [e, primero] as [string, string])]));
       }
       setUltima({ modo: MODOS_FUENTE[r.modoFuentes], etiqueta: r.uso.ruta.etiqueta, avisos: r.avisos });
-      setDisponibles({ recurso: r.uso.recurso, cantidad: r.uso.restantesPeriodo });
+      setSaldos((s) => ({ ...s, [r.uso.recurso]: r.uso.restantesPeriodo }));
+      setUltimoRecurso(r.uso.recurso);
       if (!accion) setPregunta('');
       setTextoElegido('');
       setSinFoco(false);
@@ -532,7 +544,7 @@ export function EspacioEstudio(props: {
 
   const info = [
     fuentes ? (elegidas.length > 0 ? `Usará ${elegidas.length} ${elegidas.length === 1 ? 'fuente' : 'fuentes'}.` : 'Sin fuentes elegidas: explicación general.') : null,
-    disponibles ? `Te quedan ${disponibles.cantidad} ${NOMBRE_RECURSO[disponibles.recurso] ?? 'consultas'} este mes.` : null,
+    textoSaldos(saldos, ultimoRecurso),
     asistencia === 'sin-solucion' ? 'En este examen el Tutor solo guía.' : null,
   ]
     .filter(Boolean)

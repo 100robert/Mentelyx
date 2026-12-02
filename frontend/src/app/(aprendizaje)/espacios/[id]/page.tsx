@@ -37,7 +37,6 @@ export default async function TemaPagina({ params, searchParams }: { params: Pro
   const actual = sp.nueva === '1' ? undefined : (pedida ?? delTema[0]);
   const detalle = actual ? await apiServidor<Mensajes>(`/tutor-ia/conversaciones/${encodeURIComponent(actual.id)}`) : undefined;
   const bloques = bloquesDeMensajes(detalle?.datos?.listaMensajes ?? []);
-  const general = derechos.datos?.recursos.find((r) => r.recurso === 'CONSULTA_GENERAL');
   const pregunta = typeof sp.pregunta === 'string' ? sp.pregunta.slice(0, 600) : undefined;
   const e = espacio.datos;
 
@@ -52,7 +51,7 @@ export default async function TemaPagina({ params, searchParams }: { params: Pro
         superficie: 'TUTOR',
         espacioId: e.id,
         ...(actual ? { conversacionId: actual.id, expiraEn: actual.expiraEn } : {}),
-        ...(general ? { disponibles: { recurso: general.recurso, cantidad: general.disponibles } } : {}),
+        disponibles: (derechos.datos?.recursos ?? []).filter((r) => r.recurso === 'CONSULTA_GENERAL' || r.recurso === 'CONSULTA_TECNICA').map((r) => ({ recurso: r.recurso, cantidad: r.disponibles })),
         ...(pregunta ? { preguntaInicial: pregunta } : {}),
       }}
       sesiones={{ lista: delTema.map((c) => ({ id: c.id, titulo: c.titulo, actualizadaEn: c.actualizadaEn })), ...(actual ? { actual: actual.id } : {}), nueva: `/espacios/${e.id}?nueva=1` }}

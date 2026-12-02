@@ -16,6 +16,6 @@ export default async function ExperienciaPagina({ params }: { params: Promise<{ 
   if (!EXPERIENCIAS_DISPONIBLES.some((e) => e.clave === clave)) notFound();
   if (!(await sesionActual())) redirect(`/auth/ingresar?siguiente=/aprendizaje/experiencias/${clave}`);
   const derechos = await apiServidor<Derechos>('/suscripciones/me/derechos');
-  const general = derechos.datos?.recursos.find((r) => r.recurso === 'CONSULTA_GENERAL');
-  return <ExperienciaVista clave={clave} {...(general ? { disponibles: { recurso: general.recurso, cantidad: general.disponibles } } : {})} />;
+  const saldos = (derechos.datos?.recursos ?? []).filter((r) => r.recurso === 'CONSULTA_GENERAL' || r.recurso === 'CONSULTA_TECNICA').map((r) => ({ recurso: r.recurso, cantidad: r.disponibles }));
+  return <ExperienciaVista clave={clave} disponibles={saldos} />;
 }

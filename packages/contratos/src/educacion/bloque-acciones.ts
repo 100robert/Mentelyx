@@ -47,6 +47,8 @@ export type Interaccion = {
 export type EstadoEspacio = { bloques: Bloque[]; activo: string | null; interaccion: Record<string, Interaccion>; revision: number };
 export type ErrorAccion = { codigo: string; mensaje: string; errores?: ErrorValidacion[] };
 export type Resultado = { estado: EstadoEspacio; error: ErrorAccion | null; anuncio: string | null };
+/** Cierra una frase con punto, salvo que ya termine en puntuación («¿…?.» o «…ejemplo..» no se leen bien). */
+const conPunto = (t: string) => (/[.?!…:]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 /** Parámetros declarados por el bloque (gráfico) o por su modelo del catálogo (3D). */
 export function parametrosDe(b: Bloque): Parametro[] {
@@ -143,7 +145,7 @@ export function aplicarAccion(estado: EstadoEspacio, entrada: unknown): Resultad
         revision: estado.revision + 1,
       },
       error: v.ok ? null : { codigo: 'BLOQUE_INVALIDO', mensaje: 'Una parte de la explicación no se pudo mostrar.', errores: v.errores },
-      anuncio: v.ok ? `Nuevo bloque: ${v.bloque.titulo ?? 'sin título'}.` : null,
+      anuncio: v.ok ? `Nuevo bloque: ${conPunto(v.bloque.titulo ?? 'sin título')}` : null,
     };
   }
 
