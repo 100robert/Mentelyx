@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { verificarNumero, type Verificacion } from '@/features/matematicas';
+import { MarkdownEnLinea } from '@/features/tutor';
 import type { PropsBloque } from './basicos';
 
 /**
@@ -45,7 +46,7 @@ export function BloqueEjercicioVista({ bloque, alPreguntar }: PropsBloque<'ejerc
       }}
     >
       <p className="ejercicio-enunciado" id={`${id}-enunciado`}>
-        {c.enunciado}
+        <MarkdownEnLinea texto={c.enunciado} />
       </p>
       {c.modo === 'numero' ? (
         <div className="ejercicio-respuesta">
@@ -82,7 +83,7 @@ export function BloqueEjercicioVista({ bloque, alPreguntar }: PropsBloque<'ejerc
                   setResultado(null);
                 }}
               />
-              {o.texto}
+              <MarkdownEnLinea texto={o.texto} />
             </label>
           ))}
         </fieldset>
@@ -111,8 +112,12 @@ export function BloqueEjercicioVista({ bloque, alPreguntar }: PropsBloque<'ejerc
         {resultado && (
           <p className={`ejercicio-resultado mensaje ${resultado.estado === 'correcta' ? 'mensaje-exito' : resultado.estado === 'incorrecta' ? 'mensaje-info' : 'mensaje-error'}`}>{resultado.mensaje}</p>
         )}
-        {pista && c.pista && <p className="ejercicio-pista">Pista: {c.pista}</p>}
-        {(solucion || resultado?.estado === 'correcta') && c.explicacion && <p className="ejercicio-explicacion">{c.explicacion}</p>}
+        {pista && c.pista && <p className="ejercicio-pista">
+            Pista: <MarkdownEnLinea texto={c.pista} />
+          </p>}
+        {(solucion || resultado?.estado === 'correcta') && c.explicacion && <p className="ejercicio-explicacion">
+            <MarkdownEnLinea texto={c.explicacion} />
+          </p>}
       </div>
       <p className="ejercicio-nota suave">Tus respuestas no se guardan.</p>
     </form>

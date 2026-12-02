@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Markdown } from '@/features/tutor';
+import { Markdown, MarkdownEnLinea } from '@/features/tutor';
 import type { Accion, Interaccion } from '../acciones';
 import type { BloqueDe, TipoBloque } from '../esquema';
 import { FormulaSegura } from './formula-segura';
@@ -62,7 +62,11 @@ export function BloquePasosVista({ bloque, interaccion, despachar, alPreguntar }
             <div className="paso-contenido">
               <h4 className="paso-titulo">{p.titulo}</h4>
               {p.latex && <FormulaSegura latex={p.latex} bloque />}
-              {p.texto && <p>{p.texto}</p>}
+              {p.texto && (
+                <p>
+                  <MarkdownEnLinea texto={p.texto} />
+                </p>
+              )}
               {alPreguntar && (
                 <button type="button" className="enlace-accion paso-preguntar" onClick={() => alPreguntar(`Sobre el paso ${k + 1} («${p.titulo}»): no entiendo por qué. ${p.texto}`)}>
                   Preguntar al Tutor por este paso
@@ -113,10 +117,12 @@ export function BloqueTablaVista({ bloque, interaccion }: PropsBloque<'tabla'>) 
               {f.celdas.map((celda, k) =>
                 k === 0 ? (
                   <th key={k} scope="row">
-                    {celda}
+                    <MarkdownEnLinea texto={celda} />
                   </th>
                 ) : (
-                  <td key={k}>{celda}</td>
+                  <td key={k}>
+                    <MarkdownEnLinea texto={celda} />
+                  </td>
                 ),
               )}
             </tr>
@@ -149,7 +155,9 @@ export function BloqueLineaTiempoVista({ bloque, interaccion, despachar }: Props
             <h4>
               {elegido.fecha} · {elegido.titulo}
             </h4>
-            <p>{elegido.texto}</p>
+            <p>
+              <MarkdownEnLinea texto={elegido.texto} />
+            </p>
           </>
         ) : (
           <p className="suave">Elige un momento de la línea para ver qué ocurrió.</p>
@@ -208,7 +216,9 @@ export function BloqueComparacionVista({ bloque, interaccion }: PropsBloque<'com
           <h4 id={`${bloque.id}-${c.id}`}>{c.titulo}</h4>
           <ul>
             {c.puntos.map((p, k) => (
-              <li key={k}>{p}</li>
+              <li key={k}>
+                <MarkdownEnLinea texto={p} />
+              </li>
             ))}
           </ul>
         </section>

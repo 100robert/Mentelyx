@@ -1582,3 +1582,13 @@ En el navegador (API `local-nvidia` en 8790 y `next dev` en 8791):
 - crear `mentelyx-web` en Workers Builds;
 - la regla permanente de Atlas para Workers;
 - retirar el usuario antiguo de Atlas si ya no se usa.
+
+**Fórmulas y formato de las respuestas del Tutor (02/12/2026, a pedido del propietario):**
+- **Problema:** el Markdown anterior solo entendía párrafos, listas con «- » y **negrita**. Las fórmulas ($…$, $$…$$, \(…\), \[…\]), las cursivas, los títulos, las listas numeradas, las tablas y el código salían como texto crudo, con asteriscos y signos de dólar.
+- **Corrección:**
+  - analizador seguro nuevo `frontend/src/features/tutor/markdown-analisis.ts`, puro y probado (9 pruebas);
+  - el componente `Markdown` lo dibuja con nodos de React y las fórmulas con KaTeX en modo seguro (`trust: false`), sin interpretar HTML;
+  - los precios con «$» quedan como texto.
+- `MarkdownEnLinea` aplica el mismo formato a los pasos de un procedimiento, las celdas de tabla, los puntos de una comparación, los eventos de una línea de tiempo y el enunciado, las opciones, la pista y la explicación de una actividad.
+- **Verificado en Chrome (5/5):** 7 fórmulas dibujadas, la ecuación en bloque centrada, sin asteriscos sueltos, título y lista numerada, y los precios como texto.
+- `pnpm test`: 235/235.

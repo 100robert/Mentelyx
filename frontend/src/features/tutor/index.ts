@@ -2,4 +2,4 @@
 export { PanelTutor } from './components/panel-tutor';
 export type { CitaVista, FuenteVista, MensajeVista } from './components/panel-tutor';
 /** Markdown seguro (sin HTML) de las respuestas; lo reutilizan los bloques de explicación. */
-export { Markdown } from './components/markdown';
+export { Markdown, MarkdownEnLinea } from './components/markdown';
