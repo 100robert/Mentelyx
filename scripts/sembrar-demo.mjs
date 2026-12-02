@@ -5,7 +5,9 @@
 // Repetirlo no duplica: si la cuenta existe, inicia sesión; las carpetas, temas y preparaciones ya creados se reutilizan.
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:8787').replace(/\/$/, '');
 const ORIGEN = new URL(BASE).origin;
-const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Demo-Mentelyx-2026';
+// La política de contraseñas (02/12/2026) rechaza las que contienen el correo o el nombre («demo.ana», «Ana Demo»).
+const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Cuaderno-Ficticio-2026';
+const CONTRASENA_ANTERIOR = 'Demo-Mentelyx-2026';
 
 function cliente() {
   let cookie = '';
@@ -34,9 +36,20 @@ function cliente() {
 
 async function cuenta(nombre, correo) {
   const api = cliente();
-  let r = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre, correo, contrasena: CONTRASENA } });
+  let r = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre, correo, contrasena: CONTRASENA, nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } });
   if (r.estado !== 201) r = await api('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: CONTRASENA } });
+  if (r.estado === 401 && !process.env.DEMO_CONTRASENA) {
+    // Cuenta creada antes de la política: entra con la contraseña anterior y la actualiza.
+    r = await api('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: CONTRASENA_ANTERIOR } });
+    if (r.estado < 300) r = await api('/auth/contrasena/cambio', { metodo: 'POST', cuerpo: { actual: CONTRASENA_ANTERIOR, nueva: CONTRASENA } });
+  }
   if (r.estado >= 300) throw new Error(`No se pudo entrar como ${correo}: ${r.error?.code}`);
+  // Cuentas creadas antes de que el registro pidiera el perfil académico (RF-100, 02/12/2026): se completa aquí.
+  const perfil = await api('/usuarios/me/perfil-academico');
+  if (perfil.estado === 200 && !perfil.datos) {
+    const p = await api('/usuarios/me/perfil-academico', { metodo: 'PUT', cuerpo: { nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } });
+    if (p.estado >= 300) throw new Error(`No se pudo completar el perfil de ${correo}: ${p.error?.code}`);
+  }
   return api;
 }
 const exigir = (r, que) => {
@@ -138,7 +151,7 @@ console.log(
   JSON.stringify(
     {
       cuentas: ['demo.ana@ejemplo.test', 'demo.beto@ejemplo.test'],
-      contrasena: process.env.DEMO_CONTRASENA ? '(DEMO_CONTRASENA)' : 'Demo-Mentelyx-2026 (ficticia, solo local)',
+      contrasena: process.env.DEMO_CONTRASENA ? '(DEMO_CONTRASENA)' : 'Cuaderno-Ficticio-2026 (ficticia, solo local)',
       aprendizaje: { carpeta: calculo.nombre, tema: derivadas.titulo },
       examenes: { carpeta: ciclo.nombre, preparacion: prep.nombre, preguntas: final.total, versionBanco: final.version },
     },

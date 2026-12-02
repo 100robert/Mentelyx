@@ -3,6 +3,8 @@
  * Sprint 03: rutas de Workers AI (Gemma 4 para `explicacion.general`, ADR-077) detrás de `ProveedorIaPort`,
  * recuperación híbrida BGE-M3 + texto con RRF (ADR-076) y modo solo léxico como degradación.
  */
+import type { NivelEducativo } from '@mentelyx/contratos';
+
 export type RecursoConsulta = 'CONSULTA_GENERAL' | 'CONSULTA_TECNICA';
 
 /** Cotas presupuestarias de diseño por operación (IM, sección 18.1), en USD. No son mediciones reales. */
@@ -99,8 +101,31 @@ export const costoUsd = (precio: Pick<PrecioRuta, 'entradaUsdPorM' | 'salidaUsdP
   Math.ceil(tokensEntrada * precio.entradaUsdPorM + tokensSalida * precio.salidaUsdPorM - 1e-9) / 1e6 || 0;
 
 export type MensajeHistorial = { role: 'user' | 'assistant'; text: string };
-/** `pregunta` e `historial` llegan YA redactados (sección 4.3). `pista`: modo PISTA (guía sin resolver). */
-export type SolicitudIa = { ruta: RutaIa; pregunta: string; historial: MensajeHistorial[]; fragmentos: Fragmento[]; maxTokensSalida: number; pista?: boolean };
+/**
+ * `pregunta` e `historial` llegan YA redactados (sección 4.3). `pista`: modo PISTA (guía sin resolver). `nivel`: nivel
+ * educativo declarado (RF-100, ADR-095); sin él, el Tutor explica con un tono general.
+ */
+export type SolicitudIa = { ruta: RutaIa; pregunta: string; historial: MensajeHistorial[]; fragmentos: Fragmento[]; maxTokensSalida: number; pista?: boolean; nivel?: NivelEducativo };
+
+/**
+ * Perfil del estudiante que M1 entrega a M6 (orquestación, sección 7, paso 4). `null`: la cuenta aún no tiene perfil.
+ * Nunca incluye la edad exacta ni otros datos de la cuenta.
+ */
+export type PerfilEstudiante = { nivelEducativo: NivelEducativo; condicionEdad: 'MENOR' | 'ADULTO' } | null;
+export type PerfilEstudiantePort = (actorId: string) => Promise<PerfilEstudiante>;
+
+/**
+ * Proveedores con retención cero de datos (R-PRIV-3, MEN-01): Workers AI y el simulado (local y CI, sin salir del
+ * proceso). NVIDIA API Catalog no lo es mientras no exista su acuerdo de tratamiento (ADR-094, PEND-02).
+ */
+const PROVEEDORES_ZDR: ReadonlySet<string> = new Set(['workers-ai', 'simulado']);
+
+/**
+ * Un menor, o una cuenta sin perfil (se trata como la condición más protegida), solo puede usar rutas ZDR. `true`
+ * si la consulta debe rechazarse ANTES de reservar recursos (MEN-02).
+ */
+export const bloqueadaPorEdad = (perfil: PerfilEstudiante, ruta: Pick<RutaIa, 'proveedor'>): boolean =>
+  perfil?.condicionEdad !== 'ADULTO' && !PROVEEDORES_ZDR.has(ruta.proveedor);
 
 /**
  * Estimación previa y ajuste al presupuesto por operación (orquestación, sección 10.4):

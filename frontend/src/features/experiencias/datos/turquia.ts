@@ -13,6 +13,7 @@ export const turquia: Experiencia = {
   disciplina: 'Historia',
   descripcion: 'Del Imperio otomano a la República de Turquía (1918–1924): explicación, contexto, línea de tiempo y conceptos para anotar y preguntar.',
   contexto: 'Estudio historia: el paso del Imperio otomano a la República de Turquía entre 1918 y 1924.',
+  pizarra: 'TEXTO',
   bloques: [
     {
       id: 'explicacion',

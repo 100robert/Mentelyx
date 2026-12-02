@@ -113,7 +113,7 @@ const derecho = async (cookie: string, recurso: string) =>
 
 async function registrarUsuario(nombre: string) {
   const correo = `mvp+${crypto.randomUUID().slice(0, 8)}@ejemplo.test`;
-  const r = await pedir('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre, correo, contrasena: 'Clave-sintetica-2026' }) });
+  const r = await pedir('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre, correo, contrasena: 'Clave-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' }) });
   expect(r.estado).toBe(201);
   return { cookie: r.cookies, id: r.cuerpo.data.usuarioId as string, correo };
 }
@@ -152,7 +152,7 @@ afterAll(async () => {
 describe('MVP vertical · inicio de sesión → espacio → fuente → Tutor → persistencia', () => {
   it('CSRF: una petición con efectos desde un origen no permitido se rechaza con 403 y no crea la cuenta', async () => {
     const correo = `csrf+${crypto.randomUUID().slice(0, 8)}@ejemplo.test`;
-    const r = await pedir('/auth/registro', { method: 'POST', headers: { origin: 'https://sitio-ajeno.example' }, body: JSON.stringify({ nombre: 'Intruso', correo, contrasena: 'Clave-sintetica-2026' }) });
+    const r = await pedir('/auth/registro', { method: 'POST', headers: { origin: 'https://sitio-ajeno.example' }, body: JSON.stringify({ nombre: 'Intruso', correo, contrasena: 'Clave-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' }) });
     expect(r.estado).toBe(403);
     expect(r.cookies).toBe('');
     const login = await pedir('/auth/login', { method: 'POST', body: JSON.stringify({ correo, contrasena: 'Clave-sintetica-2026' }) });

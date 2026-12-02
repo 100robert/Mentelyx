@@ -5,6 +5,32 @@ import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';
  * Next.js híbrido en Workers mediante OpenNext (ADR-074). Next.js no contiene reglas de negocio: consume la API Hono
  * por el service binding `API` (ruta /api/v1/*). Cabeceras de seguridad comunes a todas las respuestas.
  */
+
+/**
+ * Content-Security-Policy (auditoría OWASP del 02/12/2026, A02). Todo se sirve desde el propio origen: tipografías
+ * autoalojadas por next/font, imágenes y modelos en /public, worker y WASM de pdf.js en /pdfjs, API en /api/v1.
+ * `script-src` mantiene 'unsafe-inline' porque Next.js inserta scripts en línea en páginas estáticas (SSG/ISR) y un
+ * nonce exigiría renderizar cada página en el servidor; el resto de directivas sí bloquea la carga de código ajeno,
+ * plugins, cambios de <base>, envíos de formularios a otros sitios, incrustar la web en otra y conexiones externas.
+ * 'unsafe-eval' y ws: solo en `next dev` (recarga en caliente).
+ */
+const desarrollo = process.env.NODE_ENV === 'development';
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${desarrollo ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${desarrollo ? ' ws: wss:' : ''}`,
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -25,6 +51,7 @@ const config: NextConfig = {
       {
         source: '/:ruta*',
         headers: [
+          { key: 'Content-Security-Policy', value: CSP },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { BdDrizzle } from '../../../shared/bd/conexion';
 import { ErrorAplicacion } from '../../../shared/errores';
-import type { Carpeta, CarpetasRepositorio, EstadoCarpeta, ModuloCarpeta, TipoElemento } from '../dominio/carpetas';
+import type { Carpeta, CarpetasRepositorio, EstadoCarpeta, ModuloCarpeta, TipoElemento, TipoPizarra } from '../dominio/carpetas';
 import { folderItems, folders, studySpaces } from './schema';
 
 const aCarpeta = (r: typeof folders.$inferSelect, elementos = 0): Carpeta => ({
@@ -10,6 +10,7 @@ const aCarpeta = (r: typeof folders.$inferSelect, elementos = 0): Carpeta => ({
   nombre: r.name,
   padreId: r.parentId,
   estado: r.status as EstadoCarpeta,
+  pizarra: r.boardType as TipoPizarra,
   elementos,
   actualizadaEn: r.updatedAt.toISOString(),
 });
@@ -63,11 +64,11 @@ export class PostgresCarpetasRepositorio implements CarpetasRepositorio {
     return r.rows.map((x) => x.id);
   }
 
-  async crear(ownerId: string, c: { modulo: ModuloCarpeta; nombre: string; padreId: string | null }, operationKey: string, ahora: Date) {
+  async crear(ownerId: string, c: { modulo: ModuloCarpeta; nombre: string; padreId: string | null; pizarra: TipoPizarra }, operationKey: string, ahora: Date) {
     try {
       const [nueva] = await this.db
         .insert(folders)
-        .values({ ownerId, module: c.modulo, name: c.nombre, parentId: c.padreId, operationKey, createdAt: ahora, updatedAt: ahora })
+        .values({ ownerId, module: c.modulo, name: c.nombre, parentId: c.padreId, boardType: c.pizarra, operationKey, createdAt: ahora, updatedAt: ahora })
         .onConflictDoNothing({ target: [folders.ownerId, folders.operationKey] })
         .returning();
       if (nueva) return { carpeta: aCarpeta(nueva), repetida: false };
@@ -80,7 +81,7 @@ export class PostgresCarpetasRepositorio implements CarpetasRepositorio {
     return { carpeta: aCarpeta(previa), repetida: true };
   }
 
-  async actualizar(ownerId: string, id: string, cambios: { nombre?: string | undefined; padreId?: string | null | undefined; estado?: EstadoCarpeta | undefined }, ahora: Date) {
+  async actualizar(ownerId: string, id: string, cambios: { nombre?: string | undefined; padreId?: string | null | undefined; estado?: EstadoCarpeta | undefined; pizarra?: TipoPizarra | undefined }, ahora: Date) {
     try {
       const [f] = await this.db
         .update(folders)
@@ -88,6 +89,7 @@ export class PostgresCarpetasRepositorio implements CarpetasRepositorio {
           ...(cambios.nombre !== undefined ? { name: cambios.nombre } : {}),
           ...(cambios.padreId !== undefined ? { parentId: cambios.padreId } : {}),
           ...(cambios.estado !== undefined ? { status: cambios.estado } : {}),
+          ...(cambios.pizarra !== undefined ? { boardType: cambios.pizarra } : {}),
           updatedAt: ahora,
         })
         .where(and(eq(folders.id, id), eq(folders.ownerId, ownerId)))

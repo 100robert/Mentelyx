@@ -5,6 +5,8 @@
 export type Modulo = 'APRENDIZAJE' | 'EXAMENES';
 export type EstadoCarpeta = 'ACTIVA' | 'ARCHIVADA';
 export type TipoElemento = 'TEMA' | 'SESION' | 'PREPARACION';
+/** Tipo de pizarra de la asignatura (API 12.1, 02/12/2026): NUMERICA (con cálculos) o TEXTO (lectura y explicación). */
+export type TipoPizarra = 'NUMERICA' | 'TEXTO';
 
 export type Carpeta = {
   id: string;
@@ -12,6 +14,7 @@ export type Carpeta = {
   nombre: string;
   padreId: string | null;
   estado: EstadoCarpeta;
+  pizarra: TipoPizarra;
   /** Elementos directos (temas, sesiones o preparaciones). */
   elementos: number;
   actualizadaEn: string;
@@ -19,8 +22,8 @@ export type Carpeta = {
 
 export type Elemento = { id: string; tipo: TipoElemento; titulo: string; carpetaId: string | null; actualizadoEn: string };
 
-export type CrearCarpeta = { modulo: Modulo; nombre: string; padreId?: string | null };
-export type CambiarCarpeta = { nombre?: string; padreId?: string | null; estado?: EstadoCarpeta };
+export type CrearCarpeta = { modulo: Modulo; nombre: string; padreId?: string | null; pizarra?: TipoPizarra };
+export type CambiarCarpeta = { nombre?: string; padreId?: string | null; estado?: EstadoCarpeta; pizarra?: TipoPizarra };
 
 /** Reglas compartidas con el backend propuesto. */
 export const NOMBRE_MAX = 80;

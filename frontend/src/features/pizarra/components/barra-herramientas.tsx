@@ -42,7 +42,20 @@ const esCampo = (t: EventTarget | null) => t instanceof HTMLElement && (t.isCont
  * flecha, rectángulo y círculo, con sus opciones (color, grosor, opacidad) en un panel contextual; deshacer y rehacer;
  * y las herramientas educativas. Atajos de teclado en cada ayuda; flechas para recorrerla.
  */
-export function BarraHerramientas({ p, bloques, alInsertar, alPreguntarSeleccion }: { p: Pizarra; bloques: readonly Bloque[]; alInsertar: (i: Insercion) => void; alPreguntarSeleccion: () => void }) {
+export function BarraHerramientas({
+  p,
+  bloques,
+  alInsertar,
+  alPreguntarSeleccion,
+  inserciones = INSERCIONES.map((i) => i.id),
+}: {
+  p: Pizarra;
+  bloques: readonly Bloque[];
+  alInsertar: (i: Insercion) => void;
+  alPreguntarSeleccion: () => void;
+  /** Herramientas educativas de esta pizarra (una de letras no ofrece ecuación ni gráfico). */
+  inserciones?: readonly Insercion[];
+}) {
   const id = useId();
   const barra = useRef<HTMLDivElement>(null);
   const [insertar, setInsertar] = useState(false);
@@ -165,7 +178,7 @@ export function BarraHerramientas({ p, bloques, alInsertar, alPreguntarSeleccion
 
       {insertar && (
         <div ref={menu} id={`${id}-insertar`} className="pz-menu pz-menu-insertar" role="menu" aria-label="Insertar en la pizarra">
-          {INSERCIONES.map((i) => (
+          {INSERCIONES.filter((i) => inserciones.includes(i.id)).map((i) => (
             <button
               key={i.id}
               type="button"

@@ -50,7 +50,7 @@ describe('M1: autenticación real, CSRF y límite SQL compartido', () => {
   it('429 y Retry-After antes de Better Auth; un origen ajeno o token ausente no modifica sesiones', async () => {
     const correo = `auth-${crypto.randomUUID()}@ejemplo.test`;
     const ip = `192.0.2.${Math.floor(Math.random() * 200) + 1}`;
-    const credenciales = { nombre: 'Usuario sintético', correo, contrasena: 'Clave-local-sintetica-2026' };
+    const credenciales = { nombre: 'Usuario sintético', correo, contrasena: 'Clave-local-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' };
     const headers = await proteccion('', ip);
     const registro = await appNueva().request('/auth/registro', { method: 'POST', headers, body: JSON.stringify(credenciales) });
     expect(registro.status).toBe(201);

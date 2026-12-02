@@ -24,8 +24,6 @@ export function EntradaTutor(o: {
   alCancelar: () => void;
   alReintentar: () => void;
   modo: ModoPedagogico;
-  setModo: (m: ModoPedagogico) => void;
-  modos: ModoPedagogico[];
   acciones: AccionRapida[];
   fichas: Ficha[];
   opcionesMas: OpcionMas[];
@@ -37,23 +35,19 @@ export function EntradaTutor(o: {
 }) {
   const id = useId();
   const [mas, setMas] = useState(false);
-  const [modos, setModos] = useState(false);
   const menuMas = useRef<HTMLDivElement>(null);
-  const menuModos = useRef<HTMLDivElement>(null);
   const botonMas = useRef<HTMLButtonElement>(null);
-  const botonModo = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!mas && !modos) return;
+    if (!mas) return;
     const fuera = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (mas && !menuMas.current?.contains(t) && !botonMas.current?.contains(t)) setMas(false);
-      if (modos && !menuModos.current?.contains(t) && !botonModo.current?.contains(t)) setModos(false);
+      if (!menuMas.current?.contains(t) && !botonMas.current?.contains(t)) setMas(false);
     };
     document.addEventListener('pointerdown', fuera);
-    requestAnimationFrame(() => (mas ? menuMas : menuModos).current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus());
+    requestAnimationFrame(() => menuMas.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus());
     return () => document.removeEventListener('pointerdown', fuera);
-  }, [mas, modos]);
+  }, [mas]);
 
   const navegarMenu = (e: React.KeyboardEvent<HTMLElement>, menu: RefObject<HTMLDivElement | null>, cerrar: () => void, boton: RefObject<HTMLButtonElement | null>) => {
     if (e.key === 'Escape') {
@@ -133,10 +127,7 @@ export function EntradaTutor(o: {
               aria-haspopup="menu"
               disabled={o.opcionesMas.length === 0}
               title="Agregar fuentes, recursos o contenido de la pizarra"
-              onClick={() => {
-                setModos(false);
-                setMas((v) => !v);
-              }}
+              onClick={() => setMas((v) => !v)}
             >
               <Icono nombre="mas" />
               <span className="visually-hidden">Agregar a la pregunta</span>
@@ -195,46 +186,6 @@ export function EntradaTutor(o: {
           )}
         </div>
         <div className="pz-consulta-pie">
-          <div className="pz-modo">
-            <button
-              ref={botonModo}
-              type="button"
-              className="pz-modo-boton"
-              aria-expanded={modos}
-              aria-controls={`${id}-modos`}
-              aria-haspopup="menu"
-              onClick={() => {
-                setMas(false);
-                setModos((v) => !v);
-              }}
-            >
-              <span className="pz-modo-rotulo">Modo:</span> {MODOS[o.modo].nombre}
-              <Icono nombre="abajo" tamano={14} />
-            </button>
-            {modos && (
-              <div ref={menuModos} id={`${id}-modos`} className="pz-menu pz-menu-modos" role="menu" aria-label="Modo del Tutor" onKeyDown={(e) => navegarMenu(e, menuModos, () => setModos(false), botonModo)}>
-                {o.modos.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={o.modo === m}
-                    onClick={() => {
-                      o.setModo(m);
-                      setModos(false);
-                      botonModo.current?.focus();
-                    }}
-                  >
-                    <span>
-                      <span className="pz-menu-nombre">{MODOS[m].nombre}</span>
-                      <span className="pz-menu-ayuda">{MODOS[m].descripcion}</span>
-                    </span>
-                    {o.modo === m && <Icono nombre="listo" tamano={16} />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
           <p id={`${id}-info`} className="pz-info">
             {ocupado ? (
               <span className="pz-proceso" role="status">

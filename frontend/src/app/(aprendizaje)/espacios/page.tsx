@@ -60,24 +60,17 @@ export default async function MisEspacios() {
       </header>
 
       {ultima ? (
-        <section className="continuar" aria-labelledby="titulo-continuar">
-          <div className="continuar-texto">
-            <h2 id="titulo-continuar" className="continuar-tema">
-              {ultima.titulo}
-            </h2>
-            <p className="continuar-meta">
+        // Toda la tarjeta abre la sesión: sin botones «Continuar» ni «Ver la sesión».
+        <Link className="continuar continuar-enlace" href={ultima.espacioId && tituloEspacio(ultima.espacioId) ? `/espacios/${ultima.espacioId}?sesion=${ultima.id}` : `/tutor/${ultima.id}`}>
+          <span className="continuar-texto">
+            <span className="continuar-meta">Continúa donde lo dejaste</span>
+            <span className="continuar-tema">{ultima.titulo}</span>
+            <span className="continuar-meta">
               {tituloEspacio(ultima.espacioId) ? `En ${tituloEspacio(ultima.espacioId)}. ` : ''}Última actividad: {fecha(ultima.actualizadaEn)}.
-            </p>
-          </div>
-          <div className="acciones">
-            <Link className="boton boton-primario" href={ultima.espacioId && tituloEspacio(ultima.espacioId) ? `/espacios/${ultima.espacioId}` : `/tutor/${ultima.id}`}>
-              Continuar la sesión
-            </Link>
-            <Link className="boton boton-campo" href={`/tutor/${ultima.id}`}>
-              Ver la sesión
-            </Link>
-          </div>
-        </section>
+            </span>
+          </span>
+          <Icono nombre="derecha" />
+        </Link>
       ) : lista.length === 0 ? (
         <section className="continuar continuar-inicio" aria-labelledby="titulo-empezar">
           <div className="continuar-texto">

@@ -8,6 +8,7 @@ import { FormularioFuente, SelectorFuente } from '@/features/espacios';
 import {
   accionesPara,
   BarraHerramientas,
+  BotonModos,
   Cajon,
   componerConsulta,
   ControlesZoom,
@@ -104,6 +105,8 @@ export function EspacioEstudio(props: {
   recorrido?: PasoRecorrido[];
   vinculos?: (anterior: EstadoEspacio, nuevo: EstadoEspacio) => Accion[];
   vacio?: ReactNode;
+  /** Tipo de pizarra de la carpeta (asignatura): NUMERICA o TEXTO. Sin carpeta, se deduce del contenido. */
+  pizarra?: 'NUMERICA' | 'TEXTO';
   /** En un examen: «sin-solucion» deja al Tutor solo guiar; «ninguna» quita el Tutor (la pizarra sigue). */
   asistencia?: Asistencia | 'ninguna';
 }) {
@@ -142,7 +145,14 @@ export function EspacioEstudio(props: {
     },
     [aplicar, reemplazar],
   );
-  const p = usePizarra({ sincronizarPropios, inicial: recuerdo?.elementos, propiosIniciales: propiosDe(estado.bloques) });
+  const [tipoInicial] = useState(() => props.pizarra ?? (tipoActividad(estado.bloques, false) === 'resolucion' ? 'NUMERICA' : 'TEXTO'));
+  const p = usePizarra({
+    sincronizarPropios,
+    inicial: recuerdo?.elementos,
+    propiosIniciales: propiosDe(estado.bloques),
+    fondoInicial: tipoInicial === 'NUMERICA' ? 'cuadricula' : 'limpio',
+    expresionInicial: tipoInicial === 'NUMERICA',
+  });
   const guardadoBloques = useEstadoSesion(conversacionId, estado, { reemplazar, aplicar, alRestaurar: p.basePropios });
 
   const [pregunta, setPregunta] = useState(props.tutor.preguntaInicial ?? '');
@@ -257,12 +267,15 @@ export function EspacioEstudio(props: {
     if (!ids && sinTrabajo) return 0;
     return p.elementos.filter((e) => e.tipo !== 'texto' && (!ids || ids.has(e.id))).length;
   }, [p.elementos, p.seleccion.elementos, sinTrabajo]);
-  const actividad = tipoActividad(enFoco.length ? enFoco : bloques.slice(-3), lineas.some((l) => l.expresion));
+  // La carpeta manda: numérica → resolución (pista, siguiente paso, modos); letras → explicación. Sin carpeta, el contenido.
+  const actividad = props.pizarra === 'NUMERICA' ? 'resolucion' : props.pizarra === 'TEXTO' ? 'explicacion' : tipoActividad(enFoco.length ? enFoco : bloques.slice(-3), lineas.some((l) => l.expresion));
+  const numerica = actividad === 'resolucion';
   const modosDisponibles = modosPara(actividad, asistencia);
   const [modoElegido, setModoElegido] = useState<ModoPedagogico | null>(recuerdo?.modo ?? null);
   // Mientras la persona no elija, el modo sigue a la actividad (un ejercicio pasa a «Resolver juntos»).
   const modoBase = modoElegido ?? modoInicial(actividad, asistencia);
-  const modo = modosDisponibles.includes(modoBase) ? modoBase : (modosDisponibles[0] ?? 'aprender');
+  // En una conversación de letras no hay modos que elegir: el Tutor explica (salvo un examen sin solución, que solo guía).
+  const modo = !numerica && asistencia === 'completa' ? 'aprender' : modosDisponibles.includes(modoBase) ? modoBase : (modosDisponibles[0] ?? 'aprender');
   const setModo = (m: ModoPedagogico) => setModoElegido(m);
 
   const contexto = (): ContextoConsulta => ({
@@ -567,7 +580,12 @@ export function EspacioEstudio(props: {
               ))}
             </ol>
           </nav>
-          <h1 id={`${id}-titulo`}>{props.titulo}</h1>
+          <div className="pz-cab-fila">
+            <h1 id={`${id}-titulo`}>{props.titulo}</h1>
+            <span className="pz-tipo" title={numerica ? 'Con cálculos: cuadrícula, ecuaciones, gráficos y modos de resolución' : 'De lectura y explicación: notas, esquemas y líneas de tiempo'}>
+              {numerica ? 'Pizarra numérica' : 'Pizarra de letras'}
+            </span>
+          </div>
         </div>
         <div className="pz-cab-estado">
           <p className="estudio-guardado pz-guardado" role="status" data-estado={estadoGuardado} title={guardadoTexto.principal}>
@@ -637,8 +655,9 @@ export function EspacioEstudio(props: {
           {bloques.length} {bloques.length === 1 ? 'bloque' : 'bloques'} de contenido ({delTutor.length} del Tutor). Tu trabajo: {resumen.trazos} trazos, {resumen.textos} textos, {resumen.formas} formas
           {resumen.imagenes ? `, ${resumen.imagenes} imágenes` : ''}. Elige una herramienta a la izquierda; con el teclado, las flechas desplazan la pizarra y Tab recorre el contenido. Los atajos están en el panel Tema.
         </p>
-        <BarraHerramientas p={p} bloques={bloques} alInsertar={alInsertar} alPreguntarSeleccion={() => campo.current?.focus()} />
+        <BarraHerramientas p={p} bloques={bloques} alInsertar={alInsertar} alPreguntarSeleccion={() => campo.current?.focus()} {...(numerica ? {} : { inserciones: ['diagrama', 'tabla', 'ejercicio', 'modelo', 'documento', 'imagen'] as const })} />
         <ControlesZoom p={p} completa={completa} alPantallaCompleta={alPantallaCompleta} />
+        {conTutor && numerica && <BotonModos modo={modo} modos={modosDisponibles} alElegir={setModo} />}
         {(aviso || p.aviso) && (
           <div className="mensaje mensaje-info pz-aviso" role="status">
             <Icono nombre="info" />
@@ -671,8 +690,6 @@ export function EspacioEstudio(props: {
           alCancelar={() => control.current?.abort()}
           alReintentar={() => void enviar()}
           modo={modo}
-          setModo={setModo}
-          modos={modosDisponibles}
           acciones={accionesPara(actividad, asistencia).filter((a) => a !== 'revisar' || lineas.length > 0 || actividad === 'resolucion')}
           fichas={fichas}
           opcionesMas={opcionesMas}

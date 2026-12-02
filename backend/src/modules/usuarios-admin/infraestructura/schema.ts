@@ -112,4 +112,30 @@ export const learningPreferences = m1Users.table(
   ],
 );
 
+/**
+ * Perfil académico (RF-100; ADR-089 modificada por ADR-095, 02/12/2026): nivel educativo y condición de edad declarada
+ * («¿Eres mayor de edad?»). Sin fecha de nacimiento ni edad exacta (minimización). `verification_source` admite las
+ * fuentes futuras del diseño; V1 solo escribe DECLARACION. Un cambio de condición incrementa `users.authz_version`.
+ */
+export const userAcademicProfiles = m1Users.table(
+  'user_academic_profiles',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    educationLevel: text('education_level').notNull(),
+    ageCondition: text('age_condition').notNull(),
+    verificationSource: text('verification_source').notNull().default('DECLARACION'),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdAt: ahora('created_at'),
+    updatedAt: ahora('updated_at'),
+  },
+  (t) => [
+    check('user_academic_profiles_level_ck', sql`${t.educationLevel} in ('PRIMARIA', 'SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO')`),
+    check('user_academic_profiles_age_ck', sql`${t.ageCondition} in ('MENOR', 'ADULTO')`),
+    check('user_academic_profiles_source_ck', sql`${t.verificationSource} in ('DECLARACION', 'CONSENTIMIENTO_PARENTAL', 'DOCUMENTO_VERIFICADO')`),
+    check('user_academic_profiles_verified_ck', sql`(${t.verificationSource} = 'DECLARACION') = (${t.verifiedAt} is null)`),
+  ],
+);
+
 export const { outboxEvents, inboxEvents } = crearTablasMensajeria(m1Users);

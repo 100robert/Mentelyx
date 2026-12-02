@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { CONTRASENA_MAX, CONTRASENA_MIN, MENSAJE_CONTRASENA, evaluarContrasena } from '@mentelyx/contratos';
 import { apiCliente, mensajeDeError } from '@/lib/api-cliente';
 
 /**
@@ -76,6 +77,10 @@ export function SeguridadCuenta({ sesiones: iniciales }: { sesiones: SesionVista
         className="formulario"
         onSubmit={async (e) => {
           e.preventDefault();
+          // Misma política que la API (contratos compartidos); la API la vuelve a aplicar.
+          if (nueva === actual) return setEstado({ tipo: 'error', texto: 'La nueva contraseña debe ser distinta de la actual.' });
+          const motivo = evaluarContrasena(nueva);
+          if (motivo) return setEstado({ tipo: 'error', texto: MENSAJE_CONTRASENA[motivo] });
           try {
             await apiCliente('/auth/contrasena/cambio', { metodo: 'POST', cuerpo: { actual, nueva } });
             setActual('');
@@ -93,10 +98,10 @@ export function SeguridadCuenta({ sesiones: iniciales }: { sesiones: SesionVista
           <input id={`${id}-a`} type="password" autoComplete="current-password" required value={actual} onChange={(e) => setActual(e.target.value)} />
         </div>
         <div className="campo">
-          <label htmlFor={`${id}-b`}>Contraseña nueva (mínimo 8 caracteres)</label>
-          <input id={`${id}-b`} type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={nueva} onChange={(e) => setNueva(e.target.value)} />
+          <label htmlFor={`${id}-b`}>Contraseña nueva (mínimo {CONTRASENA_MIN} caracteres; evita contraseñas comunes)</label>
+          <input id={`${id}-b`} type="password" autoComplete="new-password" minLength={CONTRASENA_MIN} maxLength={CONTRASENA_MAX} required value={nueva} onChange={(e) => setNueva(e.target.value)} />
         </div>
-        <button type="submit" className="boton boton-secundario" disabled={!actual || nueva.length < 8}>
+        <button type="submit" className="boton boton-secundario" disabled={!actual || nueva.length < CONTRASENA_MIN}>
           Cambiar la contraseña
         </button>
         {estado && (

@@ -42,7 +42,7 @@ describe('PR-INF-01 · API Hono en workerd', () => {
   });
 
   it('Better Auth: registro, sesión, login fallido, login y cierre de sesión', async () => {
-    const registro = await enviar('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre: 'Prueba Workerd', correo, contrasena }) });
+    const registro = await enviar('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre: 'Prueba Workerd', correo, contrasena, nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' }) });
     expect(registro.status).toBe(201);
     cookie = cookiesDe(registro);
     expect(cookie).toMatch(/mentelyx\.session_token=/);

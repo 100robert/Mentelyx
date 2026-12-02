@@ -9,8 +9,8 @@ type Destino = { id: string; texto: string; detalle: string; href: string; icono
 
 const FIJOS: Destino[] = [
   { id: 'inicio', texto: 'Inicio', detalle: 'Qué aprender hoy y qué continuar', href: '/inicio', icono: 'inicio' },
-  { id: 'aprendizaje', texto: 'Aprendizaje', detalle: 'Temas, sesiones y carpetas', href: '/aprendizaje', icono: 'espacios' },
-  { id: 'empezar', texto: 'Empezar un tema', detalle: 'Aprende algo nuevo', href: '/aprendizaje?empezar=1', icono: 'mas' },
+  { id: 'aprendizaje', texto: 'Historial de conversaciones', detalle: 'Tus conversaciones por asignatura y carpeta', href: '/aprendizaje', icono: 'historial' },
+  { id: 'empezar', texto: 'Nueva conversación', detalle: 'Aprende algo nuevo', href: '/inicio?empezar=1', icono: 'mas' },
   { id: 'examenes', texto: 'Exámenes', detalle: 'Preparaciones y carpetas por asignatura', href: '/examenes', icono: 'examen' },
   { id: 'sesiones', texto: 'Sesiones', detalle: 'Tus conversaciones con el Tutor', href: '/tutor', icono: 'historial' },
   { id: 'fuentes', texto: 'Mis fuentes', detalle: 'Apuntes y documentos', href: '/fuentes', icono: 'fuente' },

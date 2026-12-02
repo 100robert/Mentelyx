@@ -10,6 +10,27 @@
 .acceso-formulario { gap: var(--space-md); }
 .acceso-formulario .formulario-alterno { text-align: start; color: var(--color-ink-2); }
 .acceso-formulario .formulario-alterno a { color: var(--color-ink); font-weight: 600; text-decoration-color: var(--color-accent-edge); }
+/* Perfil académico del registro (02/12/2026): pregunta de edad con opciones en pastilla, como en la aplicación. */
+.acceso-formulario fieldset.campo { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.acceso-formulario legend { padding: 0; margin-block-end: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.acceso-formulario .opciones-pastilla { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.acceso-formulario .pastilla { display: inline-flex; gap: var(--space-2xs); align-items: center; min-block-size: 2.75rem; min-inline-size: 6rem; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); font-weight: 400; cursor: pointer; }
+.acceso-formulario .pastilla:has(input:checked) { border-color: var(--color-ink); background: var(--color-accent-wash); }
+.acceso-formulario .pastilla:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Registro por pasos (02/12/2026): un paso visible a la vez, con progreso y acciones Atrás / Siguiente. */
+.registro-progreso { display: grid; gap: var(--space-2xs); }
+.registro-progreso-texto { font-size: var(--text-sm); color: var(--color-ink-2); }
+.registro-progreso-texto strong { color: var(--color-ink); font-weight: 600; }
+.registro-progreso-barra { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2xs); }
+.registro-progreso-barra span { block-size: 0.375rem; border-radius: var(--radius-pill); background: var(--color-rule); transition: background-color var(--dur-micro) var(--ease-out); }
+.registro-progreso-barra span.es-completo { background: var(--color-accent); }
+.registro-paso { display: grid; gap: var(--space-md); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.registro-paso[hidden] { display: none; }
+.acceso-formulario .registro-paso > legend { margin-block-end: var(--space-sm); font-size: var(--fs-cuerpo); line-height: var(--lh-cuerpo); }
+.registro-ayuda-clave.es-pendiente { color: var(--color-ink); }
+.registro-ayuda-clave.es-valida { color: var(--color-success); font-weight: 600; }
+.registro-acciones { display: flex; gap: var(--space-sm); }
+.registro-acciones .boton { flex: 1 1 0; }
 .acceso-sesion { display: grid; gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
 .acceso-sesion-titulo { font-weight: 600; }
 .acceso-acciones { display: flex; flex-wrap: wrap; gap: var(--space-sm); }

@@ -147,7 +147,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"nombre\": \"Prueba Thunder\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+        "raw": "{\n  \"nombre\": \"Estudiante Prueba\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\",\n  \"nivelEducativo\": \"UNIVERSITARIO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
         "form": []
       },
       "tests": [
@@ -213,7 +213,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"nombre\": \"Prueba Thunder\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+        "raw": "{\n  \"nombre\": \"Estudiante Prueba\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\",\n  \"nivelEducativo\": \"UNIVERSITARIO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
         "form": []
       },
       "tests": [
@@ -279,7 +279,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"nombre\": \"Prueba Thunder\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+        "raw": "{\n  \"nombre\": \"Estudiante Prueba\",\n  \"correo\": \"{{correo}}\",\n  \"contrasena\": \"{{contrasena}}\",\n  \"nivelEducativo\": \"UNIVERSITARIO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
         "form": []
       },
       "tests": [
@@ -519,7 +519,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"nombre\": \"Prueba Thunder Editada\"\n}",
+        "raw": "{\n  \"nombre\": \"Estudiante Prueba Editada\"\n}",
         "form": []
       },
       "tests": [
@@ -614,10 +614,109 @@
       "_id": "00000000-0000-4000-8000-000000001018",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000101",
-      "name": "19 · Sesiones abiertas (sin tokens)",
-      "url": "{{baseUrl}}/auth/sesiones",
+      "name": "19 · Perfil académico (nivel y condición de edad)",
+      "url": "{{baseUrl}}/usuarios/me/perfil-academico",
       "method": "GET",
       "sortNum": 190000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ],
+      "docs": "Precondición: Sesión iniciada. Esperado: HTTP 200. RF-100 · —"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001019",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000101",
+      "name": "20 · Cambiar el nivel educativo",
+      "url": "{{baseUrl}}/usuarios/me/perfil-academico",
+      "method": "PUT",
+      "sortNum": 200000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Origin",
+          "value": "{{origin}}"
+        },
+        {
+          "name": "X-CSRF-Token",
+          "value": "{{csrf}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"nivelEducativo\": \"PREUNIVERSITARIO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ],
+      "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 200. RF-100 · —"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001020",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000101",
+      "name": "21 · Nivel educativo inválido (negativo)",
+      "url": "{{baseUrl}}/usuarios/me/perfil-academico",
+      "method": "PUT",
+      "sortNum": 210000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Origin",
+          "value": "{{origin}}"
+        },
+        {
+          "name": "X-CSRF-Token",
+          "value": "{{csrf}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"nivelEducativo\": \"POSGRADO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
+        "form": []
+      },
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "400"
+        }
+      ],
+      "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 400. RF-100 · —"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001021",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000101",
+      "name": "22 · Sesiones abiertas (sin tokens)",
+      "url": "{{baseUrl}}/auth/sesiones",
+      "method": "GET",
+      "sortNum": 220000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -632,13 +731,13 @@
       "docs": "Precondición: Sesión iniciada. Esperado: HTTP 200. RF-93 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001019",
+      "_id": "00000000-0000-4000-8000-000000001022",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "20 · Crear carpeta de Aprendizaje",
+      "name": "23 · Crear carpeta de Aprendizaje",
       "url": "{{baseUrl}}/carpetas",
       "method": "POST",
-      "sortNum": 200000,
+      "sortNum": 230000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -681,13 +780,13 @@
       "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 201. ADR-093 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001020",
+      "_id": "00000000-0000-4000-8000-000000001023",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "21 · Crear carpeta de Exámenes",
+      "name": "24 · Crear carpeta de Exámenes",
       "url": "{{baseUrl}}/carpetas",
       "method": "POST",
-      "sortNum": 210000,
+      "sortNum": 240000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -730,13 +829,13 @@
       "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 201. ADR-093 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001021",
+      "_id": "00000000-0000-4000-8000-000000001024",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "22 · Listar carpetas de Aprendizaje",
+      "name": "25 · Listar carpetas de Aprendizaje",
       "url": "{{baseUrl}}/carpetas?modulo=APRENDIZAJE&estado=ACTIVA",
       "method": "GET",
-      "sortNum": 220000,
+      "sortNum": 250000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -751,13 +850,13 @@
       "docs": "Precondición: Carpeta creada. Esperado: HTTP 200. ADR-093 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001022",
+      "_id": "00000000-0000-4000-8000-000000001025",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "23 · Crear un tema (espacio privado)",
+      "name": "26 · Crear un tema (espacio privado)",
       "url": "{{baseUrl}}/espacios",
       "method": "POST",
-      "sortNum": 230000,
+      "sortNum": 260000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -796,13 +895,13 @@
       "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 201. RF-101 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001023",
+      "_id": "00000000-0000-4000-8000-000000001026",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "24 · Registrar una fuente MD",
+      "name": "27 · Registrar una fuente MD",
       "url": "{{baseUrl}}/espacios/{{espacioId}}/fuentes",
       "method": "POST",
-      "sortNum": 240000,
+      "sortNum": 270000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -839,13 +938,13 @@
       "docs": "Precondición: Tema creado. Esperado: HTTP 202. RF-101, RF-102 · EQ-32"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001024",
+      "_id": "00000000-0000-4000-8000-000000001027",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "25 · Guardar el tema en la carpeta",
+      "name": "28 · Guardar el tema en la carpeta",
       "url": "{{baseUrl}}/carpetas/{{carpetaId}}/elementos/{{espacioId}}",
       "method": "PUT",
-      "sortNum": 250000,
+      "sortNum": 280000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -878,13 +977,13 @@
       "docs": "Precondición: Carpeta y tema. Esperado: HTTP 200. ADR-093 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001025",
+      "_id": "00000000-0000-4000-8000-000000001028",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000102",
-      "name": "26 · Tema en carpeta de Exámenes (negativo)",
+      "name": "29 · Tema en carpeta de Exámenes (negativo)",
       "url": "{{baseUrl}}/carpetas/{{carpetaExamenesId}}/elementos/{{espacioId}}",
       "method": "PUT",
-      "sortNum": 260000,
+      "sortNum": 290000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -917,13 +1016,13 @@
       "docs": "Precondición: Carpeta de Exámenes y tema. Esperado: HTTP 400. ADR-093 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001026",
+      "_id": "00000000-0000-4000-8000-000000001029",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "27 · Crear preparación con nombre y temario",
+      "name": "30 · Crear preparación con nombre y temario",
       "url": "{{baseUrl}}/preparaciones",
       "method": "POST",
-      "sortNum": 270000,
+      "sortNum": 300000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -966,13 +1065,13 @@
       "docs": "Precondición: Sesión y token CSRF. Esperado: HTTP 201. RF-103 · EQ-16"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001027",
+      "_id": "00000000-0000-4000-8000-000000001030",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "28 · Crear preparación sin Idempotency-Key (negativo)",
+      "name": "31 · Crear preparación sin Idempotency-Key (negativo)",
       "url": "{{baseUrl}}/preparaciones",
       "method": "POST",
-      "sortNum": 280000,
+      "sortNum": 310000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1005,13 +1104,13 @@
       "docs": "Precondición: —. Esperado: HTTP 400. RF-92 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001028",
+      "_id": "00000000-0000-4000-8000-000000001031",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "29 · Listar preparaciones (varias por cuenta)",
+      "name": "32 · Listar preparaciones (varias por cuenta)",
       "url": "{{baseUrl}}/preparaciones",
       "method": "GET",
-      "sortNum": 290000,
+      "sortNum": 320000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1026,13 +1125,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 200. RF-11 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001029",
+      "_id": "00000000-0000-4000-8000-000000001032",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "30 · Plan determinista",
+      "name": "33 · Plan determinista",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/plan",
       "method": "GET",
-      "sortNum": 300000,
+      "sortNum": 330000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1047,13 +1146,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 200. RF-08 · EQ-16"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001030",
+      "_id": "00000000-0000-4000-8000-000000001033",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "31 · Editar temario (versión nueva del plan)",
+      "name": "34 · Editar temario (versión nueva del plan)",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/temario",
       "method": "PUT",
-      "sortNum": 310000,
+      "sortNum": 340000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1086,13 +1185,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 200. RF-08 · EQ-16"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001031",
+      "_id": "00000000-0000-4000-8000-000000001034",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "32 · Agregar preguntas al banco",
+      "name": "35 · Agregar preguntas al banco",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/preguntas",
       "method": "POST",
-      "sortNum": 320000,
+      "sortNum": 350000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1129,13 +1228,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 201. RF-105 · EQ-37"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001032",
+      "_id": "00000000-0000-4000-8000-000000001035",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "33 · Pregunta inválida (negativo)",
+      "name": "36 · Pregunta inválida (negativo)",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/preguntas",
       "method": "POST",
-      "sortNum": 330000,
+      "sortNum": 360000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1172,13 +1271,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 400. RF-105 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001033",
+      "_id": "00000000-0000-4000-8000-000000001036",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "34 · Banco sin soluciones (proyección)",
+      "name": "37 · Banco sin soluciones (proyección)",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/preguntas",
       "method": "GET",
-      "sortNum": 340000,
+      "sortNum": 370000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1193,13 +1292,13 @@
       "docs": "Precondición: Banco con preguntas. Esperado: HTTP 200. RF-105 · EQ-37"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001034",
+      "_id": "00000000-0000-4000-8000-000000001037",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "35 · Iniciar simulacro (hora del servidor)",
+      "name": "38 · Iniciar simulacro (hora del servidor)",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/intentos",
       "method": "POST",
-      "sortNum": 350000,
+      "sortNum": 380000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1242,13 +1341,13 @@
       "docs": "Precondición: Banco con preguntas. Esperado: HTTP 201. RF-10 · EQ-15"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001035",
+      "_id": "00000000-0000-4000-8000-000000001038",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "36 · Guardar una respuesta",
+      "name": "39 · Guardar una respuesta",
       "url": "{{baseUrl}}/intentos/{{intentoId}}/respuestas/q1",
       "method": "PUT",
-      "sortNum": 360000,
+      "sortNum": 390000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1281,13 +1380,13 @@
       "docs": "Precondición: Intento en curso. Esperado: HTTP 200. RF-09, RF-96 · EQ-15"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001036",
+      "_id": "00000000-0000-4000-8000-000000001039",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "37 · Entregar y calificar en el servidor",
+      "name": "40 · Entregar y calificar en el servidor",
       "url": "{{baseUrl}}/intentos/{{intentoId}}/entrega",
       "method": "POST",
-      "sortNum": 370000,
+      "sortNum": 400000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1315,13 +1414,13 @@
       "docs": "Precondición: Intento en curso. Esperado: HTTP 200. RF-10, RF-96 · EQ-15, EQ-37"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001037",
+      "_id": "00000000-0000-4000-8000-000000001040",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "38 · Responder tras la entrega (negativo)",
+      "name": "41 · Responder tras la entrega (negativo)",
       "url": "{{baseUrl}}/intentos/{{intentoId}}/respuestas/q2",
       "method": "PUT",
-      "sortNum": 380000,
+      "sortNum": 410000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1354,13 +1453,13 @@
       "docs": "Precondición: Intento entregado. Esperado: HTTP 409. RF-96 · EQ-15"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001038",
+      "_id": "00000000-0000-4000-8000-000000001041",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "39 · Historial de intentos",
+      "name": "42 · Historial de intentos",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/intentos",
       "method": "GET",
-      "sortNum": 390000,
+      "sortNum": 420000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1375,13 +1474,13 @@
       "docs": "Precondición: Intento entregado. Esperado: HTTP 200. RF-11 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001039",
+      "_id": "00000000-0000-4000-8000-000000001042",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "40 · Rendimiento por tema",
+      "name": "43 · Rendimiento por tema",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/resultados",
       "method": "GET",
-      "sortNum": 400000,
+      "sortNum": 430000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1396,13 +1495,13 @@
       "docs": "Precondición: Intento entregado. Esperado: HTTP 200. RF-11 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001040",
+      "_id": "00000000-0000-4000-8000-000000001043",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "41 · Crear tarjeta",
+      "name": "44 · Crear tarjeta",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}/tarjetas",
       "method": "POST",
-      "sortNum": 410000,
+      "sortNum": 440000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1445,13 +1544,13 @@
       "docs": "Precondición: Preparación creada. Esperado: HTTP 201. RF-09 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001041",
+      "_id": "00000000-0000-4000-8000-000000001044",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000103",
-      "name": "42 · Repasar tarjeta (SM-2 en el servidor)",
+      "name": "45 · Repasar tarjeta (SM-2 en el servidor)",
       "url": "{{baseUrl}}/tarjetas/{{tarjetaId}}/revisiones",
       "method": "POST",
-      "sortNum": 420000,
+      "sortNum": 450000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1488,13 +1587,13 @@
       "docs": "Precondición: Tarjeta creada. Esperado: HTTP 200. RF-09 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001042",
+      "_id": "00000000-0000-4000-8000-000000001045",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000104",
-      "name": "43 · Recursos del plan del mes",
+      "name": "46 · Recursos del plan del mes",
       "url": "{{baseUrl}}/suscripciones/me/derechos",
       "method": "GET",
-      "sortNum": 430000,
+      "sortNum": 460000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1509,13 +1608,13 @@
       "docs": "Precondición: Sesión iniciada. Esperado: HTTP 200. RF-14, RF-43 · EQ-30"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001043",
+      "_id": "00000000-0000-4000-8000-000000001046",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000105",
-      "name": "44 · Crear conversación con el tema",
+      "name": "47 · Crear conversación con el tema",
       "url": "{{baseUrl}}/tutor-ia/conversaciones",
       "method": "POST",
-      "sortNum": 440000,
+      "sortNum": 470000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1554,13 +1653,13 @@
       "docs": "Precondición: Tema con fuente. Esperado: HTTP 201. RF-42 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001044",
+      "_id": "00000000-0000-4000-8000-000000001047",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000105",
-      "name": "45 · Consulta al Tutor con fuentes",
+      "name": "48 · Consulta al Tutor con fuentes",
       "url": "{{baseUrl}}/tutor-ia/consultas",
       "method": "POST",
-      "sortNum": 450000,
+      "sortNum": 480000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1597,13 +1696,13 @@
       "docs": "Precondición: Conversación creada. En local responde el proveedor SIMULADO (rotulado); en el perfil externo, NVIDIA. Esperado: HTTP 200. RF-42 · EQ-11, EQ-33"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001045",
+      "_id": "00000000-0000-4000-8000-000000001048",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000105",
-      "name": "46 · Estado de la sesión",
+      "name": "49 · Estado de la sesión",
       "url": "{{baseUrl}}/tutor-ia/conversaciones/{{convId}}/estado",
       "method": "GET",
-      "sortNum": 460000,
+      "sortNum": 490000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1618,13 +1717,13 @@
       "docs": "Precondición: Conversación creada. Esperado: HTTP 200. RF-112 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001046",
+      "_id": "00000000-0000-4000-8000-000000001049",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000105",
-      "name": "47 · Guardar estado (If-Match \"0\")",
+      "name": "50 · Guardar estado (If-Match \"0\")",
       "url": "{{baseUrl}}/tutor-ia/conversaciones/{{convId}}/estado",
       "method": "PUT",
-      "sortNum": 470000,
+      "sortNum": 500000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1661,13 +1760,13 @@
       "docs": "Precondición: Estado sin guardar. Esperado: HTTP 200. RF-112 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001047",
+      "_id": "00000000-0000-4000-8000-000000001050",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000105",
-      "name": "48 · Versión desactualizada (negativo)",
+      "name": "51 · Versión desactualizada (negativo)",
       "url": "{{baseUrl}}/tutor-ia/conversaciones/{{convId}}/estado",
       "method": "PUT",
-      "sortNum": 480000,
+      "sortNum": 510000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1704,84 +1803,6 @@
       "docs": "Precondición: Estado ya guardado en versión 1. Esperado: HTTP 412. RF-112 · —"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001048",
-      "colId": "00000000-0000-4000-8000-000000000001",
-      "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "49 · Obtener token CSRF",
-      "url": "{{baseUrl}}/auth/csrf",
-      "method": "GET",
-      "sortNum": 490000,
-      "created": "2026-11-27T00:00:00.000Z",
-      "modified": "2026-11-27T00:00:00.000Z",
-      "headers": [],
-      "tests": [
-        {
-          "type": "res-code",
-          "custom": "",
-          "action": "equal",
-          "value": "200"
-        },
-        {
-          "type": "set-env-var",
-          "custom": "json.data.token",
-          "action": "setto",
-          "value": "{{csrf}}"
-        }
-      ],
-      "docs": "Precondición: Ninguna (antes de cada mutación tras iniciar o cerrar sesión). Esperado: HTTP 200. RF-93 · EQ-04"
-    },
-    {
-      "_id": "00000000-0000-4000-8000-000000001049",
-      "colId": "00000000-0000-4000-8000-000000000001",
-      "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "50 · Cerrar sesión",
-      "url": "{{baseUrl}}/auth/logout",
-      "method": "POST",
-      "sortNum": 500000,
-      "created": "2026-11-27T00:00:00.000Z",
-      "modified": "2026-11-27T00:00:00.000Z",
-      "headers": [
-        {
-          "name": "Origin",
-          "value": "{{origin}}"
-        },
-        {
-          "name": "X-CSRF-Token",
-          "value": "{{csrf}}"
-        }
-      ],
-      "tests": [
-        {
-          "type": "res-code",
-          "custom": "",
-          "action": "equal",
-          "value": "200"
-        }
-      ],
-      "docs": "Precondición: Sesión iniciada. Esperado: HTTP 200. RF-02 · —"
-    },
-    {
-      "_id": "00000000-0000-4000-8000-000000001050",
-      "colId": "00000000-0000-4000-8000-000000000001",
-      "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "51 · Preparaciones sin sesión (negativo)",
-      "url": "{{baseUrl}}/preparaciones",
-      "method": "GET",
-      "sortNum": 510000,
-      "created": "2026-11-27T00:00:00.000Z",
-      "modified": "2026-11-27T00:00:00.000Z",
-      "headers": [],
-      "tests": [
-        {
-          "type": "res-code",
-          "custom": "",
-          "action": "equal",
-          "value": "401"
-        }
-      ],
-      "docs": "Precondición: Sesión cerrada. Esperado: HTTP 401. RF-04 · EQ-04"
-    },
-    {
       "_id": "00000000-0000-4000-8000-000000001051",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
@@ -1812,10 +1833,88 @@
       "_id": "00000000-0000-4000-8000-000000001052",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "53 · Registrar una segunda cuenta",
-      "url": "{{baseUrl}}/auth/registro",
+      "name": "53 · Cerrar sesión",
+      "url": "{{baseUrl}}/auth/logout",
       "method": "POST",
       "sortNum": 530000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [
+        {
+          "name": "Origin",
+          "value": "{{origin}}"
+        },
+        {
+          "name": "X-CSRF-Token",
+          "value": "{{csrf}}"
+        }
+      ],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        }
+      ],
+      "docs": "Precondición: Sesión iniciada. Esperado: HTTP 200. RF-02 · —"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001053",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000106",
+      "name": "54 · Preparaciones sin sesión (negativo)",
+      "url": "{{baseUrl}}/preparaciones",
+      "method": "GET",
+      "sortNum": 540000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "401"
+        }
+      ],
+      "docs": "Precondición: Sesión cerrada. Esperado: HTTP 401. RF-04 · EQ-04"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001054",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000106",
+      "name": "55 · Obtener token CSRF",
+      "url": "{{baseUrl}}/auth/csrf",
+      "method": "GET",
+      "sortNum": 550000,
+      "created": "2026-11-27T00:00:00.000Z",
+      "modified": "2026-11-27T00:00:00.000Z",
+      "headers": [],
+      "tests": [
+        {
+          "type": "res-code",
+          "custom": "",
+          "action": "equal",
+          "value": "200"
+        },
+        {
+          "type": "set-env-var",
+          "custom": "json.data.token",
+          "action": "setto",
+          "value": "{{csrf}}"
+        }
+      ],
+      "docs": "Precondición: Ninguna (antes de cada mutación tras iniciar o cerrar sesión). Esperado: HTTP 200. RF-93 · EQ-04"
+    },
+    {
+      "_id": "00000000-0000-4000-8000-000000001055",
+      "colId": "00000000-0000-4000-8000-000000000001",
+      "containerId": "00000000-0000-4000-8000-000000000106",
+      "name": "56 · Registrar una segunda cuenta",
+      "url": "{{baseUrl}}/auth/registro",
+      "method": "POST",
+      "sortNum": 560000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [
@@ -1834,7 +1933,7 @@
       ],
       "body": {
         "type": "json",
-        "raw": "{\n  \"nombre\": \"Otra Cuenta\",\n  \"correo\": \"{{correo2}}\",\n  \"contrasena\": \"{{contrasena}}\"\n}",
+        "raw": "{\n  \"nombre\": \"Otra Cuenta\",\n  \"correo\": \"{{correo2}}\",\n  \"contrasena\": \"{{contrasena}}\",\n  \"nivelEducativo\": \"UNIVERSITARIO\",\n  \"condicionEdad\": \"ADULTO\"\n}",
         "form": []
       },
       "tests": [
@@ -1848,13 +1947,13 @@
       "docs": "Precondición: Correo2 nuevo. Esperado: HTTP 201. RF-01 · EQ-04"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001053",
+      "_id": "00000000-0000-4000-8000-000000001056",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "54 · Preparación de otra cuenta (negativo)",
+      "name": "57 · Preparación de otra cuenta (negativo)",
       "url": "{{baseUrl}}/preparaciones/{{prepId}}",
       "method": "GET",
-      "sortNum": 540000,
+      "sortNum": 570000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1869,13 +1968,13 @@
       "docs": "Precondición: Sesión de la segunda cuenta. Esperado: HTTP 404. RF-04 · EQ-04"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001054",
+      "_id": "00000000-0000-4000-8000-000000001057",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "55 · Intento de otra cuenta (negativo)",
+      "name": "58 · Intento de otra cuenta (negativo)",
       "url": "{{baseUrl}}/intentos/{{intentoId}}",
       "method": "GET",
-      "sortNum": 550000,
+      "sortNum": 580000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1890,13 +1989,13 @@
       "docs": "Precondición: Sesión de la segunda cuenta. Esperado: HTTP 404. RF-04, RF-11 · EQ-04"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001055",
+      "_id": "00000000-0000-4000-8000-000000001058",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "56 · Carpeta de otra cuenta (negativo)",
+      "name": "59 · Carpeta de otra cuenta (negativo)",
       "url": "{{baseUrl}}/carpetas/{{carpetaId}}/elementos",
       "method": "GET",
-      "sortNum": 560000,
+      "sortNum": 590000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],
@@ -1911,13 +2010,13 @@
       "docs": "Precondición: Sesión de la segunda cuenta. Esperado: HTTP 404. RF-04 · EQ-04"
     },
     {
-      "_id": "00000000-0000-4000-8000-000000001056",
+      "_id": "00000000-0000-4000-8000-000000001059",
       "colId": "00000000-0000-4000-8000-000000000001",
       "containerId": "00000000-0000-4000-8000-000000000106",
-      "name": "57 · Conversación de otra cuenta (negativo)",
+      "name": "60 · Conversación de otra cuenta (negativo)",
       "url": "{{baseUrl}}/tutor-ia/conversaciones/{{convId}}",
       "method": "GET",
-      "sortNum": 570000,
+      "sortNum": 600000,
       "created": "2026-11-27T00:00:00.000Z",
       "modified": "2026-11-27T00:00:00.000Z",
       "headers": [],

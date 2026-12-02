@@ -85,7 +85,7 @@
 
 | Método | Ruta | Actor / Permiso | Caso de uso conectado | Descripción |
 |---|---|---|---|---|
-| `POST` | `/api/v1/auth/registro` | Público | `RegistrarCuentaUseCase` | Registra cuenta (`ESTUDIANTE`, `DOCENTE`) sin exigir correo institucional. Si es Docente, define modalidad `LIBRE` o `NIVEL_ACADEMICO`. |
+| `POST` | `/api/v1/auth/registro` | Público | `RegistrarCuentaUseCase` | Registra cuenta (`ESTUDIANTE`, `DOCENTE`) sin exigir correo institucional. Si es Docente, define modalidad `LIBRE` o `NIVEL_ACADEMICO`. **V1 (ADR-093, ADR-095):** solo Estudiante; el cuerpo exige además `nivelEducativo` y `condicionEdad` (sección 12.13) |
 | `POST` | `/api/v1/auth/login` | Público | `IniciarSesionUseCase` | Autentica credenciales y establece sesión segura. |
 | `POST` | `/api/v1/auth/logout` | Autenticado | `CerrarSesionUseCase` | Revoca la sesión activa. |
 | `GET` | `/api/v1/usuarios/me` | Autenticado | `ConsultarPermisosUseCase` | Devuelve perfil, tipo de cuenta, modalidad docente, estado de habilitación y banderas de protección de menor. |
@@ -106,8 +106,8 @@
 | `GET` | `/api/v1/soporte/incidencias/me` | Autenticado | `ListarIncidenciasPropiasUseCase` | Paginado por `(created_at, id)` |
 | `GET` | `/api/v1/admin/soporte/incidencias` | Superadministrador o permiso `atender_soporte` | `ListarIncidenciasUseCase` | Filtros por estado y prioridad |
 | `PATCH` | `/api/v1/admin/soporte/incidencias/:id` | Ídem | `AtenderIncidenciaUseCase` | Cambio de estado o respuesta; `If-Match` con la versión; evento INSERT-only |
-| `GET` / `PUT` | `/api/v1/usuarios/me/perfil-academico` | Autenticado | `GestionarPerfilAcademicoUseCase` | Nivel educativo y condición de edad; la fecha de nacimiento solo se escribe y nunca se devuelve (RF-100) |
-| `POST` | `/api/v1/usuarios/me/perfil-academico/verificacion` | Autenticado | `VerificarEdadUseCase` | Registra la fuente de verificación de la edad; recalcula la condición |
+| `GET` / `PUT` | `/api/v1/usuarios/me/perfil-academico` | Autenticado | `GestionarPerfilAcademicoUseCase` | Nivel educativo y condición de edad (RF-100). **Implementado el 02/12/2026** sin fecha de nacimiento: la condición es la respuesta a «¿Eres mayor de edad?» (ADR-095, sección 12.13) |
+| `POST` | `/api/v1/usuarios/me/perfil-academico/verificacion` | Autenticado | `VerificarEdadUseCase` | Registra la fuente de verificación de la edad; recalcula la condición. Pospuesto con el consentimiento parental (ADR-095) |
 
 ### 2.2. Módulo 2 — Cursos, Contenidos y Mentelyx Studio (`/api/v1/cursos` y `/api/v1/studio`)
 
@@ -575,7 +575,8 @@ Los documentos de habilitación se guardan en un espacio R2 privado. Se eliminan
 export type CodigoRecurso = 'CONSULTA_GENERAL' | 'CONSULTA_TECNICA' | 'RAZONAMIENTO_PROFUNDO' | 'EVALUACION_EQUIVALENTE'
   | 'ILUSTRACION_ESTANDAR' | 'DOCUMENTO_EQUIVALENTE' | 'ALMACENAMIENTO_BYTES';
 export type PerfilAcademico = { nivelEducativo: 'PRIMARIA' | 'SECUNDARIA' | 'PREUNIVERSITARIO' | 'UNIVERSITARIO';
-  condicionEdad: 'MENOR' | 'ADULTO'; verificada: boolean };          // la fecha de nacimiento nunca se devuelve
+  condicionEdad: 'MENOR' | 'ADULTO'; verificada: boolean;           // la fecha de nacimiento nunca se devuelve
+  fuente: 'DECLARACION' | 'CONSENTIMIENTO_PARENTAL' | 'DOCUMENTO_VERIFICADO'; actualizadoEn: string }; // V1: DECLARACION (ADR-095)
 export type GeneracionEvaluacionRequest = { origen: 'CATALOGO' | 'PERSONALIZADA' | 'CONVERSACION' | 'FUENTES';
   rapida?: boolean; cantidad?: number /* mínimo 15 si rapida */; dificultad?: 'ADAPTADA' | 'BASICA' | 'INTERMEDIA' | 'AVANZADA';
   fuentes?: string[]; temas?: string[]; complementar?: boolean;
@@ -768,7 +769,7 @@ data: {"estado":"RESPONDIDA"}
 | `CAPACIDAD_AUDIOVISUAL_INSUFICIENTE` | 409 | No | El saldo audiovisual no cubre la reserva de la clase |
 | `NO_AUTORIZADO` | 403 | No | Sin permiso sobre el recurso |
 | `SIN_DERECHO_IA` | 403 | No | El producto vigente no incluye el Tutor IA |
-| `FUNCION_NO_DISPONIBLE_PARA_CUENTA` | 403 | No | Función bloqueada por edad o producto (imágenes o 3D para menores) |
+| `FUNCION_NO_DISPONIBLE_PARA_CUENTA` | 403 | No | Función bloqueada por edad o producto (imágenes o 3D para menores). Implementado el 02/12/2026 en `POST /tutor-ia/consultas`: `details.motivo` `MENOR_SIN_RUTA_ZDR` o `PERFIL_INCOMPLETO` (sección 12.13) |
 | `LICENCIA_INSUFICIENTE` | 403 | No | La licencia no permite la operación (leer, exportar, indexar) |
 | `CONSENTIMIENTO_PARENTAL_REQUERIDO` | 403 / 422 | No | Falta el consentimiento del adulto responsable |
 | `CONSENTIMIENTO_AUDIOVISUAL_REQUERIDO` | 403 | No | Ingreso a sala o grabación sin consentimiento |
@@ -996,6 +997,18 @@ Organización personal. No mezcla módulos: una carpeta pertenece a `APRENDIZAJE
 
 `Elemento = { id, tipo: 'TEMA' \| 'SESION' \| 'PREPARACION', titulo, carpetaId: string \| null, actualizadoEn }`.
 
+**Tipo de pizarra (02/12/2026, migración aditiva 0008):**
+- `Carpeta.pizarra: 'NUMERICA' | 'TEXTO'`.
+- Se elige al crear la carpeta respondiendo «¿Habrá cálculos numéricos?»: `POST /carpetas` con `pizarra`.
+- Se puede cambiar con `PATCH`.
+- Una subcarpeta hereda el tipo de su asignatura.
+- Por omisión, `TEXTO`; las carpetas existentes quedaron así.
+- `GET /carpetas/ubicacion?tipo=TEMA|SESION|PREPARACION&id=` devuelve `{ carpeta: Carpeta | null }`: la carpeta que contiene el elemento. Una cuenta ajena recibe `null`.
+- **Efecto en la pizarra:**
+  - con `NUMERICA`: cuadrícula, texto como expresión, ecuación y gráfico, y el botón flotante de modos (pista, siguiente paso, revisar mi intento…);
+  - con `TEXTO`: fondo limpio, texto normal y sin modos ni herramientas de cálculo;
+  - sin carpeta, el tipo se deduce del contenido.
+
 Reglas:
 - solo el propietario ve y modifica sus carpetas (404 a otros usuarios);
 - profundidad máxima de 3 niveles; no se permiten ciclos al mover;
@@ -1196,3 +1209,22 @@ Para cada dependencia pendiente: quién la consume, qué servicio del frontend l
 **Riesgos:**
 - El Tutor no lee la escritura a mano. Solo recibe el texto escrito con el teclado (L1, L2…) y el número de trazos, y la interfaz lo dice.
 - Las marcas «El Tutor comentó L2» se basan en las menciones de la respuesta. No juzgan si la línea está bien o mal, y no se guardan.
+
+### 12.13. Perfil académico: nivel educativo y condición de edad (02/12/2026)
+
+**Origen:** decisión del propietario del 02/12/2026 (ADR-095). Implementa RF-01 («el estudiante elige nivel educativo»), RF-100 y HU-01 con datos mínimos: la condición de edad se pregunta («¿Eres mayor de edad?») y no se pide ni se guarda la fecha de nacimiento.
+
+| Ruta | Cuerpo y respuesta | Reglas |
+|---|---|---|
+| `POST /auth/registro` | Añade `nivelEducativo` (`PRIMARIA`, `SECUNDARIA`, `PREUNIVERSITARIO`, `UNIVERSITARIO`) y `condicionEdad` (`MENOR`, `ADULTO`), ambos obligatorios | Cualquier otro campo (por ejemplo, una fecha de nacimiento) responde 400. El perfil se guarda tras crear la cuenta |
+| `GET /usuarios/me/perfil-academico` | `PerfilAcademico` (sección 4.6) o `data: null` si la cuenta se creó antes del perfil | Sesión obligatoria; `Cache-Control: private, no-store` |
+| `PUT /usuarios/me/perfil-academico` | `{ nivelEducativo, condicionEdad }` → `PerfilAcademico` | Sesión, Origin y CSRF. Vuelve a `fuente: DECLARACION` sin verificación. Si la condición cambia, sube `users.authz_version` en la misma transacción |
+
+**Efectos en otros módulos (M1 entrega a M6 solo `{ nivelEducativo, condicionEdad }`):**
+
+- **Tutor (M6):** el nivel se añade al mensaje del sistema (prompt `tutor-sistema/v3`) para ajustar vocabulario y profundidad (criterio R2 de calidad). No restringe temas.
+- **Menores (R-PRIV-3, MEN-01):** un menor, o una cuenta sin perfil, solo usa rutas con retención cero (Workers AI; el simulado en local y CI). Con un proveedor fuera de `PROVEEDORES_ZDR` (en local, `IA_PROVEEDOR=nvidia`; en el despliegue, cualquier proveedor externo sin contrato de retención cero), `POST /tutor-ia/consultas` responde `403 FUNCION_NO_DISPONIBLE_PARA_CUENTA` con `details.motivo` `MENOR_SIN_RUTA_ZDR` o `PERFIL_INCOMPLETO`, antes de consumir la tasa o reservar recursos (MEN-02).
+
+**Pendiente (fuera de esta entrega):** consentimiento parental por correo, `POST …/perfil-academico/verificacion` y fuentes `CONSENTIMIENTO_PARENTAL` y `DOCUMENTO_VERIFICADO`; necesitan un proveedor de correo y la validación legal (PEND-02).
+
+**Pruebas:** `backend/src/modules/usuarios-admin/tests/perfil-academico.integration.test.ts` (8), `packages/contratos/tests/perfil-academico.test.ts` y el bloque «condición de edad y rutas ZDR» de `tutor-ia-rag/tests/tutor.unit.test.ts`. Thunder Client: tres solicitudes nuevas en «M1 · Usuarios y cuenta».

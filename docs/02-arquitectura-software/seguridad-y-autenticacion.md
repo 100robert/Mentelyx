@@ -132,6 +132,7 @@ Fuente: [instrucción maestra](../00-gestion-del-proyecto/sprint-02/instruccion-
 - La condición se recalcula al iniciar sesión y en un trabajo diario: al cumplir 18 años cambia sin intervención manual e incrementa `authz_version`.
 - Nunca se publica la fecha ni la edad exacta, y el nivel educativo no la revela.
 - Un cambio declarado de fecha exige verificación y queda auditado.
+- **V1 (ADR-095, 02/12/2026):** no se pide ni se guarda la fecha de nacimiento. La condición es la respuesta a «¿Eres mayor de edad?» (`verificada: false`), la persona la cambia en Configuración y cada cambio sube `authz_version`. M6 recibe solo `{ nivelEducativo, condicionEdad }`. Un menor, o una cuenta sin perfil, solo usa rutas ZDR del Tutor; con un proveedor fuera de `PROVEEDORES_ZDR` (hoy solo Workers AI y el simulado están dentro) recibe `403 FUNCION_NO_DISPONIBLE_PARA_CUENTA` sin reservar recursos. Cada proveedor nuevo del despliegue se añade a esa lista solo con un contrato de retención cero. El consentimiento parental sigue pendiente (PEND-02).
 
 ### 8.2. BYOK (ADR-085, RF-120)
 
@@ -198,3 +199,24 @@ Fuente: [instrucción maestra](../00-gestion-del-proyecto/sprint-02/instruccion-
 - M1 admite como política técnica provisional hasta 30 registros/logins por correo normalizado y 120 por IP confiable en ventanas de 60 s desde el primer intento. El umbral por IP requiere validar el impacto en redes compartidas (p. ej., centros educativos) antes de exposición pública; no es una regla comercial ni legal aprobada. El UPSERT SQL es atómico entre instancias, usa reloj de BD y conserva la ventana ante rechazos. Las claves de cuenta e IP son HMAC: no se almacena el correo ni la dirección IP en claro, pero la clave de IP sigue siendo un dato seudonimizado para limitación de abuso. Se depuran hasta 100 claves inactivas de más de 24 h en cada admisión. Los rechazos devuelven `LIMITE_TASA`/429 con `Retry-After`; SQL indisponible o ausencia de una IP confiable devuelve 503 antes del trabajo de contraseñas. La limpieza es oportunista: un servicio sin tráfico requiere depuración operativa para un plazo de borrado estricto.
 - La capa propia solo consume `CF-Connecting-IP`, fijada por Cloudflare; no usa `X-Forwarded-For` aportado por el cliente. `disableIpTracking:true` de Better Auth deshabilita su seguimiento interno, pero no equivale a no procesar IP: la capa propia deriva la clave HMAC y no conserva el valor en claro. La restricción por IP no sustituye protección volumétrica del borde contra abuso distribuido; los límites de borde y la topología real deben verificarse antes de exposición pública.
 - Evidencia: `shared/tests/csrf.unit.test.ts`, `usuarios-admin/tests/autenticacion-segura.integration.test.ts` y `tests-workers/pr-inf-01.test.ts`; resultados en continuidad §16. El estado de edad, consentimiento, MFA y otros controles del documento conserva sus puertas de salida; no se declara todo implementado.
+
+## 10. Auditoría dinámica OWASP Top 10 (2025) en local (02/12/2026)
+
+**Alcance.** Entorno local (Docker, `wrangler dev`) con cuentas sintéticas `@example.test`; sin producción, sin Neon ni Atlas. Batería de 53 casos sobre la web (8788) y la API (8787), agrupados por categoría OWASP: A01 control de acceso (IDOR entre cuentas, sesiones ajenas, CSRF y Origin), A02 configuración y cabeceras, A03 dependencias (`pnpm audit --prod`), A04 cookies y exposición de hashes, A05 inyección SQL, NoSQL y XSS, A07 autenticación (enumeración por mensaje y tiempo, fijación de sesión, fuerza bruta, cierre de sesión), A08 asignación masiva y A10 condiciones excepcionales. Revisión estática complementaria de CSRF, Origin, manejo de errores, sumideros de HTML en el frontend y salidas de red (SSRF).
+
+**Hallazgos y corrección.**
+
+| Hallazgo | Categoría | Corrección | Prueba de regresión |
+|---|---|---|---|
+| El registro aceptaba `12345678`, `password` y contraseñas con el propio correo | A07 | Política compartida `@mentelyx/contratos` (`evaluarContrasena`): 8–128 caracteres, lista de contraseñas comunes, secuencias y repeticiones, sin correo ni nombre del usuario; sin reglas de composición (ASVS V6.2, NIST SP 800-63B). Se aplica en registro y cambio de contraseña en la API y se anticipa en los formularios con el mismo mensaje | `packages/contratos/tests/contrasena.test.ts` |
+| JSON malformado o `Content-Type` inesperado respondían 500 | A10 | `manejarErrores` traduce `HTTPException` 4xx de Hono a 400 `ENTRADA_INVALIDA` sin el mensaje interno | `shared/tests/errores-http.unit.test.ts` |
+| La web no enviaba `Content-Security-Policy` | A02 | CSP en `frontend/next.config.ts`: todo desde el propio origen, `object-src 'none'`, `base-uri`, `form-action` y `frame-ancestors` restringidos | Cabecera comprobada en la batería |
+
+**Resultado tras corregir:** 52/53 casos superados. El restante (tiempo de login con correo existente frente a inexistente) se repitió con 6 + 6 mediciones intercaladas, todas 401: medianas de 475 ms y 489 ms, sin diferencia aprovechable para enumerar cuentas.
+
+**Riesgos aceptados o pendientes.**
+- `script-src` conserva `'unsafe-inline'`: Next.js inserta scripts en línea en páginas estáticas (SSG/ISR) y un nonce obligaría a renderizar cada página en el servidor. Mitigado porque React escapa el contenido, los enlaces externos se limitan a `https` (`EnlaceExterno`) y KaTeX solo procesa expresiones del propio código o las construye como nodos del DOM. Revisar si se adopta renderizado dinámico.
+- `pnpm audit --prod`: 2 avisos moderados en herramientas de compilación (esbuild GHSA-67mh-4wv8-2f99 y terser GHSA-6jpm-p5cq-9q44) arrastrados por `better-auth`; no forman parte del Worker publicado.
+- La API no fija un límite de tamaño de cuerpo propio: un cuerpo de 5 MB se rechazó (400) por el contrato. Valorar `bodyLimit` por ruta para cargas de fuentes.
+- Coste de scrypt (109–173 ms de CPU) frente al plan Workers Free: decisión de plan pendiente (infraestructura, 9.8); no se reduce el coste del hash.
+- Contraseñas filtradas: la lista local cubre las más frecuentes; comprobar contra un servicio de filtraciones (k-anonimato) es una mejora futura que requiere decisión del propietario.

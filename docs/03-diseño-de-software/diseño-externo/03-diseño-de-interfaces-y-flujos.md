@@ -441,7 +441,7 @@ El mapa de la sección 2 sigue vigente. Las rutas de esta sección lo complement
 | `/docente/live` | Docente Live | M4, M5 | Declaración de uso, saldo audiovisual, avisos y ampliaciones |
 | `/docente/estado-de-cuenta` | Docente | M5 | Pagos directos, comisiones, consumo audiovisual y devoluciones |
 | `/planes` y `/cuenta/recursos` | Público / autenticado | M5 | Planes y recursos por categoría con sus movimientos |
-| `/cuenta/perfil-academico` | Autenticado | M1 | Nivel educativo y condición de edad; la fecha de nacimiento no se muestra |
+| `/cuenta/perfil-academico` | Autenticado | M1 | Nivel educativo y condición de edad; la fecha de nacimiento no se muestra. **V1:** sección «Perfil académico» de `/configuracion` (ADR-095) |
 | `/cuenta/byok` | Adulto elegible | M6 | API keys propias: proveedor, etiqueta, últimos 4 caracteres, presupuesto y revocación |
 | `/estudiante/tutorias` | Estudiante | M4 | Reservas propias, cancelación y acceso al aula |
 | `/habilitacion` | Docente / Estudiante universitario ≥ 18 | M4 | Tres tarjetas de estado separadas y sus formularios |
@@ -469,7 +469,7 @@ El mapa de la sección 2 sigue vigente. Las rutas de esta sección lo complement
 
 | Paso | Pantalla | Acción | API | Resultado y salvaguardas |
 |---|---|---|---|---|
-| 1 | `/auth/registro` | Elige «Estudiante», nivel educativo y fecha de nacimiento | — | La fecha se usa solo para la condición de edad y nunca se muestra en el perfil (ADR-089). Si es menor de 18, aparece el campo obligatorio «Correo del adulto responsable» |
+| 1 | `/auth/registro` | Elige «Estudiante», nivel educativo y fecha de nacimiento. **V1 (ADR-095):** nivel educativo y «¿Eres mayor de edad (18 años o más)?», sin fecha; el consentimiento del adulto (pasos 3 y 4) sigue pendiente | — | La fecha se usa solo para la condición de edad y nunca se muestra en el perfil (ADR-089). Si es menor de 18, aparece el campo obligatorio «Correo del adulto responsable» |
 | 2 | Ídem | Envía | `POST /auth/registro` | Siempre `202` «Revisa tu correo» (no revela correos existentes) |
 | 3 | Correo → `/auth/verificar` | Abre el enlace | `POST /auth/correo/verificar` | Cuenta activa. Un menor queda en el estado «Esperando consentimiento» y solo ve el catálogo público |
 | 4 | `/consentimiento/[token]` (adulto) | Acepta por finalidad: uso de la plataforma, Tutor IA, audiovisual | `POST /consentimientos-parentales/:token/decision` | Cada finalidad se habilita por separado. El Tutor IA del menor usa las rutas permitidas para menores. La generación de ilustraciones nuevas y de 3D externo sigue bloqueada; los visores 3D, las simulaciones y la biblioteca están disponibles (RF-113). Sin anuncios recompensados ni BYOK |
@@ -905,6 +905,12 @@ El espacio educativo de temas, sesiones, experiencias y estudio por tema de exam
 6. Si quiere, pide la resolución completa (no se ofrece en un examen «sin solución»).
 
 El intento no cambia y queda en la pregunta guardada. Mentelyx no interpreta la escritura a mano.
+
+**Desplazamiento:**
+- La rueda desplaza la pizarra; Ctrl + rueda o dos dedos acercan y alejan.
+- Clic derecho o central sostenido y arrastrar mueve la pizarra en cualquier dirección.
+- Barras de desplazamiento vertical y horizontal (no en pantallas táctiles), que se arrastran o se pulsan.
+- Las flechas del teclado también desplazan la pizarra.
 
 **Trabajo anclado:** lo que se escribe sobre un bloque o debajo de él, dentro del ancho de la columna, se ancla a ese bloque. Se mueve con él, sigue alineado con el zoom, y la pizarra le reserva espacio debajo, como en un cuaderno, para que una respuesta nueva del Tutor nunca caiga encima del intento. Lo que se escribe fuera de la columna es trabajo libre.
 

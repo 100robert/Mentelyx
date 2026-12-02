@@ -28,20 +28,20 @@ Fuente normativa de IDs y aceptación: `C:\Users\Semental\Documents\ChatGPT\Arqu
 
 | ID | Estado | Pendiente / siguiente acción |
 |---|---|---|
-| F01 | Cerrado según criterio local; staging pendiente | Validar la cabecera de IP en la topología real y aprobar el umbral técnico provisional de 120 intentos/IP/minuto antes de exponer autenticación |
+| F01 | Cerrado según criterio original; staging pendiente | Validar la cabecera de IP en la topología real y aprobar el umbral técnico provisional de 120 intentos/IP/minuto antes de exponer autenticación |
 | F02 | Cerrado localmente; despliegue no verificado | Conservar pruebas en CI y verificar configuración de orígenes/cookies al desplegar staging antes de exponer públicamente |
 | F03 | Cerrado localmente | No ejecutar migración remota; conservar la prueba de concurrencia y la restricción EXCLUDE en futuras revisiones del esquema |
-| F04 | Parcial local; bloqueado por bundle OpenNext en Windows y verificación remota pendiente | Ejecutar el build y humo OpenNext desde un commit que incluya `0006` en CI Linux/entorno con symlink autorizado; realizar instalación limpia congelada y conservar logs. No elevar el permiso local ni alterar configuraciones del equipo para sortear EPERM. Mantener I-0 abierto |
+| F04 | Cerrado según criterio original; I-0 global sigue abierto por otros gates | Conservar la evidencia CI #5 del commit `a994e004bfaf36b6a84bca8d28896a27529551dc` (instalación congelada, 4/4 jobs, OpenNext y humo E2E). Resolver aparte los gates de nube, alertas/tableros y servicios reales antes de declarar I-0/producción |
 | F05 | Cerrado documentalmente | Mantener versiones independientes; actualizar evidencia/fechas sin presentar pruebas locales como CI remota ni como aceptación de todos los EQ |
 | F06 | Cerrado para I-0 + MVP vertical | Mantener explícitos los pendientes por alcance; ampliar la matriz solo al aprobar la siguiente entrega, incluyendo sus criterios, responsable y evidencia |
 | F07 | Cerrado para las ubicaciones citadas | No extender la afirmación a lectura integral de libros; si se amplía la muestra, conservar ubicación exacta, aplicación/descarte razonado y validación pendiente |
-| F08 | Aceptación comprobada en worktree; persistencia Git pendiente | El enlace abre y escaneo Markdown local dio 0/402 destinos rotos; la imagen nueva figura no rastreada y el nombre viejo está staged para eliminación. Preservar el cambio ajeno y confirmar su persistencia al guardar/publicar el trabajo correspondiente |
+| F08 | Cerrado y persistido en `main` | El enlace abre, el escaneo Markdown local dio 0/402 destinos rotos y `git ls-files` confirma que la imagen está rastreada. No hay rama adicional que fusionar |
 | F09 | Corrección documental completa; aceptación comercial bloqueada | Obtener del proveedor/propietario contrato aplicable, FX fechado y tratamiento tributario; confirmar por medio la aplicación del fijo y mínimo antes de declarar viabilidad o total final |
 
 ## Siguiente ejecución tras F01–F09
 
 1. Antes de exposición pública, validar en staging la cabecera de IP de Cloudflare y el umbral F01; comprobar Origin, cookies Secure y CSRF de F02 bajo dominios/HTTPS reales.
-2. Para declarar I-0 completo, obtener evidencia de reinstalación limpia/CI remota y build OpenNext con humo E2E; no confundir los gates locales con ejecución remota.
+2. Para declarar I-0 completo, resolver los gates aún abiertos de nube/servicios reales y alertas/tableros indicados en el SDD §22; la CI #5 y su smoke OpenNext/E2E no equivalen a producción ni a una prueba de capacidad.
 3. Antes de validar viabilidad comercial, confirmar contrato CulqiOnline, FX fechado, tratamiento tributario y aplicación por medio de pago del fijo y mínimo (F09).
-4. Preservar el cambio de nombre de la imagen F08 en el trabajo de repositorio correspondiente; el destino nuevo está en el worktree, aún no rastreado.
+4. Mantener la referencia a la imagen F08, ya rastreada en `main`; no requiere acción de merge.
 5. Mantener la auditoría documental general AUD-03 suspendida y el Prompt 3 sin ejecutar; estos registros no autorizan despliegues, migraciones remotas ni cambios de producto.

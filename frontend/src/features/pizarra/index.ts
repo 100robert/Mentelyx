@@ -8,6 +8,7 @@ export { SuperficiePizarra } from './components/superficie';
 export { BarraHerramientas, ControlesZoom, INSERCIONES, type Insercion } from './components/barra-herramientas';
 export { EntradaTutor, type Ficha, type OpcionMas, type ErrorEntrada } from './components/entrada-tutor';
 export { Cajon } from './components/cajon';
+export { BotonModos } from './components/boton-modos';
 export { DialogoInsertar } from './components/dialogo-insertar';
 export { usePizarra, type Pizarra, type Fondo, type Seleccion } from './hooks/use-pizarra';
 export { diagramaInicial, MAX_PROPIOS } from './insercion';

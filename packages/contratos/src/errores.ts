@@ -6,6 +6,8 @@ export const ESTADO_HTTP = {
   CLAVE_IDEMPOTENCIA_REQUERIDA: 400,
   NO_AUTENTICADO: 401,
   NO_AUTORIZADO: 403,
+  /** Función bloqueada por la condición de edad (R-PRIV-3, MEN-01): por ejemplo, el Tutor por una ruta sin ZDR. */
+  FUNCION_NO_DISPONIBLE_PARA_CUENTA: 403,
   RECURSO_NO_ENCONTRADO: 404,
   OPERACION_EN_CURSO: 409,
   /** V1 (26/11/2026): nombre repetido entre carpetas hermanas (API 12.1). */
@@ -32,6 +34,7 @@ export const RECUPERABLE: Readonly<Record<CodigoError, boolean>> = {
   CLAVE_IDEMPOTENCIA_REQUERIDA: false,
   NO_AUTENTICADO: false,
   NO_AUTORIZADO: false,
+  FUNCION_NO_DISPONIBLE_PARA_CUENTA: false,
   RECURSO_NO_ENCONTRADO: false,
   OPERACION_EN_CURSO: true,
   NOMBRE_DUPLICADO: false,

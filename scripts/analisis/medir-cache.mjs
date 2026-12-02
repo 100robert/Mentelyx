@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:8788').replace(/\/$/, '');
-const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Demo-Mentelyx-2026';
+const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Cuaderno-Ficticio-2026';
 let cookie = '';
 const guardar = (r) => {
   const m = new Map(cookie.split('; ').filter(Boolean).map((c) => [c.split('=')[0], c]));

@@ -1,3 +1,4 @@
+import type { NivelEducativo } from '@mentelyx/contratos';
 import { estimarTokens, type SolicitudIa } from '../../dominio/tutor';
 
 /**
@@ -5,7 +6,7 @@ import { estimarTokens, type SolicitudIa } from '../../dominio/tutor';
  * prueban con el conjunto adversarial de `06-calidad-ia-criterios-y-pruebas.md`, sección 8 (pendiente de ejecutar con
  * el modelo real). TypeScript en lugar de `.md` para empaquetarse igual en Workers y en Node.
  */
-export const PROMPT_VERSION = 'tutor-sistema/v2-2026-11-26';
+export const PROMPT_VERSION = 'tutor-sistema/v3-2026-12-02';
 
 /**
  * Regla 9 (v2, 26/11/2026): representaciones opcionales en notación compacta. El servidor las separa del texto, las
@@ -17,7 +18,7 @@ const REGLA_BLOQUES = `9. Solo cuando una representación ayude de verdad a comp
 \`\`\`
 Tipos admitidos y sus campos: formula {latex, lectura}; pasos {pasos:[{titulo, texto, latex?}]}; grafico {funciones:["x^2-4"], vista:{xMin,xMax,yMin,yMax}, ejes?:{x,y}}; tabla {columnas:[…], filas:[[…]]}; comparacion {columnas:[{titulo, puntos:[…]}]}; linea-tiempo {eventos:[{fecha, titulo, texto}]}; codigo {lenguaje, codigo}; vectores {vectores:[{origen:[x,y], componentes:[x,y], etiqueta}], vista}; ejercicio {enunciado, respuesta numérica o opciones:[…] con correcta (número de la opción), pista?, explicacion?}; modelo-3d {clave: "metano" o "motor-4t"}. Todos admiten titulo y descripcion (texto alternativo). Las expresiones usan x como variable y solo + - * / ^, paréntesis y funciones comunes (sin, cos, tan, sqrt, ln, exp, abs). En "acciones", "bloque" es la posición del bloque (1, 2…). No escribas números calculados que la interfaz pueda calcular, no incluyas HTML ni código para ejecutar, y nunca más de 4 bloques. Si no hace falta ninguna representación, no añadas la sección.`;
 
-export const SISTEMA_TUTOR = `Eres el Tutor de Mentelyx, un tutor pedagógico para estudiantes de secundaria y preuniversitarios del Perú.
+export const SISTEMA_TUTOR = `Eres el Tutor de Mentelyx, un tutor pedagógico para estudiantes del Perú, desde Primaria hasta la Universidad.
 
 Reglas obligatorias:
 1. Responde siempre en español, con lenguaje claro y adecuado al estudiante. Explica paso a paso cuando ayude a comprender.
@@ -31,6 +32,18 @@ Reglas obligatorias:
 ${REGLA_BLOQUES}`;
 
 const MODO_PISTA = 'Modo PISTA: no des la solución completa; guía con preguntas y una pista a la vez.';
+
+/**
+ * v3 (02/12/2026): adecuación al nivel declarado (RF-100; criterio R2 de `06-calidad-ia-criterios-y-pruebas.md`). Va
+ * en el mensaje del sistema porque es un dato del servidor, nunca del estudiante. Sin nivel, el tono es general.
+ */
+export const GUIA_NIVEL: Readonly<Record<NivelEducativo, string>> = {
+  PRIMARIA: 'Nivel del estudiante: Primaria. Usa frases cortas, vocabulario cotidiano y ejemplos concretos y cercanos. Evita la notación formal salvo que sea imprescindible y, si la usas, explícala con palabras.',
+  SECUNDARIA: 'Nivel del estudiante: Secundaria. Usa un lenguaje claro, presenta cada término técnico explicándolo y apóyate en ejemplos y procedimientos paso a paso.',
+  PREUNIVERSITARIO: 'Nivel del estudiante: Preuniversitario (preparación para la admisión). Usa la terminología de la materia, muestra métodos de resolución eficientes y señala los errores frecuentes en los exámenes.',
+  UNIVERSITARIO: 'Nivel del estudiante: Universitario. Usa rigor y terminología técnica, formaliza cuando ayude (definiciones y demostraciones breves) y relaciona el tema con conceptos más avanzados.',
+};
+const AJUSTE_NIVEL = 'Si el estudiante pide expresamente otra profundidad, atiéndela.';
 
 /** Los delimitadores no pueden aparecer dentro del contenido: se neutralizan para que nadie cierre un bloque. */
 const neutralizar = (s: string) => s.replace(/<<</g, '‹‹‹').replace(/>>>/g, '›››');
@@ -47,7 +60,7 @@ export function construirMensajes(s: SolicitudIa): MensajeChat[] {
     ...(s.pista ? [MODO_PISTA] : []),
   ];
   return [
-    { role: 'system', content: SISTEMA_TUTOR },
+    { role: 'system', content: s.nivel ? `${SISTEMA_TUTOR}\n\n${GUIA_NIVEL[s.nivel]} ${AJUSTE_NIVEL}` : SISTEMA_TUTOR },
     ...s.historial.map((m) => ({ role: m.role, content: neutralizar(m.text) }) as MensajeChat),
     { role: 'user', content: partes.join('\n\n') },
   ];

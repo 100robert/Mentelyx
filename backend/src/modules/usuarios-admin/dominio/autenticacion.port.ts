@@ -1,3 +1,5 @@
+import type { DatosPerfilAcademico, PerfilAcademico } from '@mentelyx/contratos';
+
 /** Puerto de autenticación de M1: aísla la biblioteca concreta (diseño interno, sección 3.1: `session.port.ts`). */
 export type SesionVigente = { usuarioId: string; expiraEn: string; nombre: string; correo: string; correoVerificado: boolean };
 
@@ -33,6 +35,13 @@ export interface AutenticacionPort {
   sesiones(entrada: Headers): Promise<SesionActiva[]>;
   /** Revoca una sesión propia por su id (nunca expone ni recibe tokens). `false` si no es de la cuenta. */
   revocarSesion(entrada: Headers, sesionId: string): Promise<boolean>;
+}
+
+/** Perfil académico (RF-100, ADR-095): nivel educativo y condición de edad declarada. `null` si la cuenta no lo tiene. */
+export interface PerfilAcademicoRepositorio {
+  obtener(usuarioId: string): Promise<PerfilAcademico | null>;
+  /** Crea o reemplaza el perfil; si la condición de edad cambia, incrementa `authz_version` en la misma transacción. */
+  guardar(usuarioId: string, datos: DatosPerfilAcademico, ahora: Date): Promise<PerfilAcademico>;
 }
 
 /** Preferencias de aprendizaje (API 12.10): valores por omisión, nunca un nivel fijo. */

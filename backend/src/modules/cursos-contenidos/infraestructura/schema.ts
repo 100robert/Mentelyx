@@ -113,6 +113,9 @@ export const folders = m2Contents.table(
     name: varchar('name', { length: 80 }).notNull(),
     parentId: uuid('parent_id').references((): AnyPgColumn => folders.id),
     status: text('status').notNull().default('ACTIVA'),
+    // Tipo de pizarra de la asignatura (27/11/2026): NUMERICA (cálculos: cuadrícula, ecuaciones y modos de resolución)
+    // o TEXTO (lectura y explicación). Lo elige la persona al crear la carpeta.
+    boardType: text('board_type').notNull().default('TEXTO'),
     operationKey: varchar('operation_key', { length: 100 }),
     createdAt: ahora('created_at'),
     updatedAt: ahora('updated_at'),
@@ -124,6 +127,7 @@ export const folders = m2Contents.table(
     unique('folders_owner_operation_uq').on(t.ownerId, t.operationKey),
     check('folders_module_ck', sql`${t.module} in ('APRENDIZAJE', 'EXAMENES')`),
     check('folders_status_ck', sql`${t.status} in ('ACTIVA', 'ARCHIVADA')`),
+    check('folders_board_type_ck', sql`${t.boardType} in ('NUMERICA', 'TEXTO')`),
     check('folders_no_self_parent_ck', sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
   ],
 );

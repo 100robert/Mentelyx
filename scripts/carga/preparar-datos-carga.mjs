@@ -7,7 +7,9 @@ import { writeFileSync } from 'node:fs';
 
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:8792').replace(/\/$/, '');
 const N = Number(process.argv[3] ?? 20);
-const CONTRASENA = process.env.CARGA_CONTRASENA ?? 'Carga-Ficticia-2026';
+// La política de contraseñas (02/12/2026) rechaza las que contienen el correo: «carga-NN» ya no puede usar «Carga-…».
+const CONTRASENA = process.env.CARGA_CONTRASENA ?? 'Simulacro-Ficticio-2026';
+const CONTRASENA_ANTERIOR = 'Carga-Ficticia-2026';
 const ORIGEN = new URL(BASE).origin;
 
 function cliente() {
@@ -51,9 +53,15 @@ for (let i = 1; i <= N; i++) {
   const api = cliente();
   const correo = `carga-${String(i).padStart(2, '0')}@ejemplo.test`;
   try {
-    await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: `Carga ${i}`, correo, contrasena: CONTRASENA } });
+    await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: `Estudiante ${i}`, correo, contrasena: CONTRASENA, nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } });
   } catch {
-    await api('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: CONTRASENA } });
+    try {
+      await api('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: CONTRASENA } });
+    } catch {
+      // Cuenta creada antes de la política: entra con la contraseña anterior y la actualiza.
+      await api('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: CONTRASENA_ANTERIOR } });
+      await api('/auth/contrasena/cambio', { metodo: 'POST', cuerpo: { actual: CONTRASENA_ANTERIOR, nueva: CONTRASENA } });
+    }
   }
   const preps = await api('/preparaciones');
   const prep =

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BotonSalir } from '@/features/auth';
-import { AjustesApariencia, PerfilCuenta, PreferenciasAprendizaje, SeguridadCuenta, type CuentaVista, type PreferenciasVista, type SesionVista } from '@/features/cuenta';
+import type { PerfilAcademico } from '@mentelyx/contratos';
+import { AjustesApariencia, PerfilAcademicoCuenta, PerfilCuenta, PreferenciasAprendizaje, SeguridadCuenta, type CuentaVista, type PreferenciasVista, type SesionVista } from '@/features/cuenta';
 import { NOTA_AUN_NO_DISPONIBLE, RECURSOS_AUN_NO_DISPONIBLES } from '@/features/planes';
 import { Icono } from '@/components/ui/iconos';
 import { apiServidor, sesionActual } from '@/lib/api-servidor';
@@ -31,11 +32,12 @@ const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-PE', { day: 
 export default async function Configuracion() {
   const sesion = await sesionActual();
   if (!sesion) redirect('/auth/ingresar?siguiente=/configuracion');
-  const [derechos, cuenta, preferencias, sesiones] = await Promise.all([
+  const [derechos, cuenta, preferencias, sesiones, perfilAcademico] = await Promise.all([
     apiServidor<Derechos>('/suscripciones/me/derechos'),
     apiServidor<CuentaVista>('/cuenta/me'),
     apiServidor<PreferenciasVista>('/cuenta/me/preferencias'),
     apiServidor<SesionVista[]>('/auth/sesiones'),
+    apiServidor<PerfilAcademico | null>('/usuarios/me/perfil-academico'),
   ]);
   const recursos = (derechos.datos?.recursos ?? []).filter((r) => NOMBRES[r.recurso]);
 
@@ -50,6 +52,11 @@ export default async function Configuracion() {
           Perfil y cuenta
         </h2>
         {cuenta.datos ? <PerfilCuenta inicial={cuenta.datos} /> : <p role="alert">No pudimos cargar los datos de tu cuenta. Recarga la página.</p>}
+        {perfilAcademico.estado === 200 ? (
+          <PerfilAcademicoCuenta inicial={perfilAcademico.datos ?? null} />
+        ) : (
+          <p role="alert">No pudimos cargar tu perfil académico. Recarga la página.</p>
+        )}
         <p className="suave">Mentelyx no te pide más datos personales que los del registro.</p>
       </section>
 

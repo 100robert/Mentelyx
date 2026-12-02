@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icono } from '@/components/ui/iconos';
 import { useHidratado } from '@/hooks/hidratado';
 import { apiCliente, mensajeDeError } from '@/lib/api-cliente';
@@ -13,7 +13,25 @@ const EJEMPLOS = ['Agujeros negros', 'Derivadas desde cero', 'El motor de combus
  * `POST /espacios`) con lo que la persona escribió y abre su espacio con la consulta al Tutor lista para usarse.
  * Con `?empezar=1` (intención «aprendizaje» desde la landing) el campo recibe el foco.
  */
-export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto = false }: { titulo?: string; compacto?: boolean }) {
+export function EmpezarTema({
+  titulo = '¿Qué quieres aprender hoy?',
+  compacto = false,
+  carpetaId,
+  placeholder = 'Por ejemplo: quiero entender los agujeros negros',
+  ejemplos = true,
+  extra,
+  className,
+}: {
+  titulo?: string;
+  compacto?: boolean;
+  /** La conversación nace dentro de esta carpeta (asignatura) y su pizarra toma el tipo de la carpeta. */
+  carpetaId?: string | undefined;
+  placeholder?: string;
+  ejemplos?: boolean;
+  /** Acción visible junto al campo (por ejemplo, prepararse para un examen). */
+  extra?: ReactNode;
+  className?: string;
+}) {
   const router = useRouter();
   const parametros = useSearchParams();
   const hidratado = useHidratado();
@@ -35,6 +53,7 @@ export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto 
     setError(null);
     try {
       const espacio = await apiCliente<{ id: string }>('/espacios', { metodo: 'POST', cuerpo: { titulo: tema.slice(0, 200) } });
+      if (carpetaId) await apiCliente(`/carpetas/${encodeURIComponent(carpetaId)}/elementos/${encodeURIComponent(espacio.id)}`, { metodo: 'PUT', cuerpo: { tipo: 'TEMA' } });
       // El tema abre una sesión nueva con la primera pregunta preparada en el Tutor (sin enviarla: la persona la revisa).
       router.push(`/espacios/${espacio.id}?nueva=1&pregunta=${encodeURIComponent(primeraPregunta(tema, opciones).slice(0, 600))}`);
       router.refresh();
@@ -47,7 +66,7 @@ export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto 
   return (
     <form
       method="post"
-      className={compacto ? 'empezar empezar-compacto' : 'empezar'}
+      className={[compacto ? 'empezar empezar-compacto' : 'empezar', className].filter(Boolean).join(' ')}
       aria-labelledby={`${id}-titulo`}
       onSubmit={(e) => {
         e.preventDefault();
@@ -64,7 +83,7 @@ export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto 
           className="empezar-campo"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Por ejemplo: quiero entender los agujeros negros"
+          placeholder={placeholder}
           maxLength={200}
           autoComplete="off"
           required
@@ -75,6 +94,7 @@ export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto 
           {!enviando && <Icono nombre="enviar" tamano={18} />}
         </button>
       </div>
+      {extra}
       {error ? (
         <p id={`${id}-error`} role="alert" className="mensaje mensaje-error">
           <Icono nombre="aviso" />
@@ -110,7 +130,7 @@ export function EmpezarTema({ titulo = '¿Qué quieres aprender hoy?', compacto 
           <p className="suave">Con esto se prepara tu primera pregunta al Tutor; podrás cambiarla antes de enviarla.</p>
         </details>
       )}
-      {!compacto && (
+      {!compacto && ejemplos && (
         <div className="empezar-ejemplos" role="group" aria-label="Ejemplos para empezar">
           {EJEMPLOS.map((e) => (
             <button key={e} type="button" className="ejemplo" onClick={() => {

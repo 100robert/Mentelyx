@@ -1,5 +1,5 @@
 import { apiCliente, ErrorApi, nuevaClave } from '@/lib/api-cliente';
-import type { CambiarCarpeta, Carpeta, CrearCarpeta, Elemento, EstadoCarpeta, Modulo } from './tipos';
+import type { CambiarCarpeta, Carpeta, CrearCarpeta, Elemento, EstadoCarpeta, Modulo, TipoElemento } from './tipos';
 
 /**
  * La API todavía no expone las carpetas. Un 404 `RECURSO_NO_ENCONTRADO` en la colección (que no puede «no existir» para un
@@ -31,6 +31,9 @@ export const cambiarCarpeta = (id: string, cambios: CambiarCarpeta) =>
   apiCliente<Carpeta>(`/carpetas/${encodeURIComponent(id)}`, { metodo: 'PATCH', cuerpo: cambios });
 
 export const eliminarCarpeta = (id: string) => apiCliente<Record<string, never>>(`/carpetas/${encodeURIComponent(id)}`, { metodo: 'DELETE' });
+
+/** Carpeta en que está un elemento (o null si está suelto): la pizarra la usa para saber su tipo. */
+export const ubicacionDe = (tipo: TipoElemento, id: string) => apiCliente<{ carpeta: Carpeta | null }>(`/carpetas/ubicacion?tipo=${tipo}&id=${encodeURIComponent(id)}`);
 
 export const moverElemento = (carpetaId: string, elemento: Pick<Elemento, 'id' | 'tipo'>) =>
   apiCliente<Elemento>(`/carpetas/${encodeURIComponent(carpetaId)}/elementos/${encodeURIComponent(elemento.id)}`, { metodo: 'PUT', cuerpo: { tipo: elemento.tipo } });

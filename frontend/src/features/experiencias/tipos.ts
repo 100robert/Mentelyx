@@ -9,6 +9,8 @@ export type Experiencia = {
   descripcion: string;
   /** Contexto que acompaña a las preguntas al Tutor desde esta pantalla (se informa en la interfaz). */
   contexto: string;
+  /** Tipo de pizarra: NUMERICA (con cálculos) o TEXTO (lectura y explicación). */
+  pizarra: 'NUMERICA' | 'TEXTO';
   bloques: Bloque[];
   recorrido?: PasoRecorrido[];
   vinculos?: (anterior: EstadoEspacio, nuevo: EstadoEspacio) => Accion[];

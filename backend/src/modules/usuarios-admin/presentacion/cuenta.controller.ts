@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { Fallo, exito } from '@mentelyx/contratos';
+import { CONTRASENA_MAX, CONTRASENA_MIN, Fallo, evaluarContrasena, exito } from '@mentelyx/contratos';
 import { ErrorAplicacion } from '../../../shared/errores';
-import { ganchoValidacion, responderFallo, responderOk, type VariablesBase } from '../../../shared/http';
+import { ganchoValidacion, responderFallo, responderOk, validarContrasenaNueva, type VariablesBase } from '../../../shared/http';
 import { CredencialesInvalidas, type AutenticacionPort, type PreferenciasRepositorio } from '../dominio/autenticacion.port';
 import type { LimiteAutenticacionPort } from '../dominio/limite-autenticacion.port';
 
@@ -22,7 +22,9 @@ const Preferencias = z.strictObject({
   herramientasVisuales: z.array(z.enum(HERRAMIENTAS)).max(HERRAMIENTAS.length),
   idioma: z.literal('es'),
 });
-const CambioContrasena = z.strictObject({ actual: z.string().min(1).max(128), nueva: z.string().min(8).max(128) });
+const CambioContrasena = z
+  .strictObject({ actual: z.string().min(1).max(CONTRASENA_MAX), nueva: z.string().min(CONTRASENA_MIN).max(CONTRASENA_MAX) })
+  .superRefine((d, ctx) => validarContrasenaNueva(ctx, 'nueva', d.nueva === d.actual ? 'REPETIDA' : evaluarContrasena(d.nueva)));
 const Sesion = z.object({ id: z.string(), creadaEn: z.string(), expiraEn: z.string(), actual: z.boolean(), dispositivo: z.string().nullable() });
 
 const rutas = {

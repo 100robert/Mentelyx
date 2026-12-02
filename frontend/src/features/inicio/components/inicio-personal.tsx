@@ -2,138 +2,149 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { EmpezarTema, type Sesion, type Tema } from '@/features/aprendizaje';
 import { Preparaciones } from '@/features/examenes';
-import { Icono, type NombreIcono } from '@/components/ui/iconos';
+import { EXPERIENCIAS_DISPONIBLES } from '@/features/experiencias';
+import { Icono } from '@/components/ui/iconos';
+import { MiniaturaPizarra, type Miniatura } from './miniaturas';
 
-const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' });
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' });
 
-const PRIMEROS_PASOS: Array<{ icono: NombreIcono; titulo: string; texto: string; enlaces: Array<{ href: string; texto: string }> }> = [
-  { icono: 'espacios', titulo: 'Aprende un tema', texto: 'Escribe arriba lo que quieres entender, aunque empieces desde cero.', enlaces: [{ href: '/aprendizaje?empezar=1', texto: 'Ir a Aprendizaje' }] },
-  { icono: 'examen', titulo: 'Prepara tu primer examen', texto: 'Crea una preparación con el examen, la asignatura y sus temas.', enlaces: [{ href: '/examenes?nueva=1', texto: 'Preparar un examen' }] },
+/** Galería para explorar (contenido preparado por Mentelyx, rotulado como ejemplo dentro de cada pizarra). */
+const GALERIA: Array<{ id: string; titulo: string; texto: string; items: Array<{ clave: string; miniatura: Miniatura }> }> = [
   {
-    icono: 'cursor',
-    titulo: 'Mira cómo se explica',
-    texto: 'Recorre ejemplos interactivos: una derivada paso a paso y un motor por dentro.',
-    enlaces: [
-      { href: '/#pizarra', texto: 'La derivada' },
-      { href: '/#modelos', texto: 'El motor' },
+    id: 'ejercicios',
+    titulo: 'Ejercicios resueltos',
+    texto: 'Paso a paso, con la pizarra y gráficos que puedes mover.',
+    items: [
+      { clave: 'derivadas', miniatura: 'grafico' },
+      { clave: 'documento', miniatura: 'documento' },
     ],
   },
-  { icono: 'subir', titulo: 'Suma tus apuntes', texto: 'Son opcionales. Agrégalos a un tema cuando quieras estudiar con tu propio material.', enlaces: [{ href: '/fuentes', texto: 'Mis fuentes' }] },
+  {
+    id: '3d',
+    titulo: 'Diseños 3D explicativos',
+    texto: 'Gira, separa las piezas y mira cómo funciona por dentro.',
+    items: [
+      { clave: 'motor', miniatura: 'modelo' },
+      { clave: 'galeria', miniatura: 'molecula' },
+    ],
+  },
+  {
+    id: 'ilustraciones',
+    titulo: 'Ilustraciones',
+    texto: 'Obras, líneas de tiempo y esquemas para leer y anotar.',
+    items: [
+      { clave: 'obra', miniatura: 'obra' },
+      { clave: 'turquia', miniatura: 'linea' },
+    ],
+  },
 ];
 
 /**
- * Inicio personal: no es un panel administrativo. Responde dos preguntas —qué quiero aprender hoy y qué quiero
- * continuar— y separa los dos módulos. Con una cuenta nueva propone primeros pasos en lugar de estadísticas vacías.
+ * Inicio personal, como la pantalla de inicio de Figma o Miro: un campo grande y centrado para empezar (la prioridad),
+ * prepararse para un examen siempre a la vista, las pizarras recientes como tarjetas que se abren con un clic (sin
+ * botones extra) y una galería para explorar ejercicios resueltos, diseños 3D e ilustraciones.
  */
 export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: Sesion[] }) {
-  const ultima = [...sesiones].sort((a, b) => b.actualizadaEn.localeCompare(a.actualizadaEn))[0];
   const temaDe = (id: string | null) => temas.find((t) => t.id === id);
-  const nuevo = temas.length === 0 && sesiones.length === 0;
+  const recientes = [...sesiones].sort((a, b) => b.actualizadaEn.localeCompare(a.actualizadaEn)).slice(0, 8);
+  const resumen = (clave: string) => EXPERIENCIAS_DISPONIBLES.find((e) => e.clave === clave);
 
   return (
-    <div className="pagina pagina-inicio">
+    <div className="pagina pagina-inicio inicio-lienzos">
       <h1 className="visually-hidden">Tu inicio</h1>
-      <section className="inicio-empezar" aria-label="Empezar a aprender">
+      <section className="inicio-hero" aria-label="Empezar a aprender">
         <Suspense>
-          <EmpezarTema />
+          <EmpezarTema
+            className="empezar-hero"
+            titulo="¿Qué quieres aprender hoy?"
+            placeholder="Escribe un tema, una duda o un ejercicio: por ejemplo, cómo funcionan los agujeros negros"
+            extra={
+              <p className="inicio-hero-acciones">
+                <span className="suave">¿Tienes un examen cerca?</span>
+                <Link href="/examenes?nueva=1" className="boton boton-secundario">
+                  <Icono nombre="examen" tamano={18} />
+                  Prepararme para un examen
+                </Link>
+              </p>
+            }
+          />
         </Suspense>
       </section>
 
-      {ultima && (
-        <section className="continuar" aria-labelledby="titulo-continuar">
-          <div className="continuar-texto">
-            <p className="continuar-meta">Continúa donde lo dejaste</p>
-            <h2 id="titulo-continuar" className="continuar-tema">
-              {ultima.titulo}
-            </h2>
-            <p className="continuar-meta">
-              {temaDe(ultima.espacioId) ? `${temaDe(ultima.espacioId)!.titulo}. ` : ''}Última actividad: {fecha(ultima.actualizadaEn)}.
-            </p>
+      {recientes.length > 0 && (
+        <section className="inicio-seccion" aria-labelledby="titulo-recientes">
+          <div className="inicio-seccion-cabecera">
+            <h2 id="titulo-recientes">Tus pizarras recientes</h2>
+            <Link href="/aprendizaje" className="enlace-accion">
+              Ver el historial
+            </Link>
           </div>
-          <p className="acciones">
-            <Link className="boton boton-primario" href={ultima.espacioId && temaDe(ultima.espacioId) ? `/espacios/${ultima.espacioId}` : `/tutor/${ultima.id}`}>
-              Continuar
-            </Link>
-            <Link className="boton boton-campo" href={`/tutor/${ultima.id}`}>
-              Ver la sesión
-            </Link>
-          </p>
-        </section>
-      )}
-
-      {nuevo && (
-        <section className="primeros-pasos" aria-labelledby="titulo-primeros">
-          <h2 id="titulo-primeros" className="titulo-bloque">
-            Por dónde empezar
-          </h2>
-          <ul>
-            {PRIMEROS_PASOS.map((p) => (
-              <li key={p.titulo}>
-                <span className="primeros-icono">
-                  <Icono nombre={p.icono} />
-                </span>
-                <div>
-                  <h3>{p.titulo}</h3>
-                  <p>{p.texto}</p>
-                  <p className="primeros-enlaces">
-                    {p.enlaces.map((e) => (
-                      <Link key={e.href} href={e.href} className="enlace-accion">
-                        {e.texto}
-                      </Link>
-                    ))}
-                  </p>
-                </div>
-              </li>
-            ))}
+          <ul className="lienzos">
+            {recientes.map((s, k) => {
+              const tema = temaDe(s.espacioId);
+              return (
+                <li key={s.id}>
+                  <Link className="lienzo-tarjeta" href={tema ? `/espacios/${tema.id}?sesion=${s.id}` : `/tutor/${s.id}`}>
+                    <MiniaturaPizarra tipo="pizarra-letras" />
+                    <span className="lienzo-tarjeta-texto">
+                      {k === 0 && <span className="lienzo-etiqueta">Continúa donde lo dejaste</span>}
+                      <span className="lienzo-titulo">{s.titulo}</span>
+                      <span className="lienzo-meta">
+                        {tema ? `${tema.titulo} · ` : ''}
+                        {fecha(s.actualizadaEn)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
 
-      <div className="inicio-modulos">
-        <section className="inicio-modulo" aria-labelledby="titulo-mod-aprendizaje">
-          <div className="bloque-cabecera">
-            <h2 id="titulo-mod-aprendizaje" className="titulo-bloque">
-              <Icono nombre="espacios" tamano={18} /> Aprendizaje
-            </h2>
-            <Link href="/aprendizaje" className="enlace-accion">
-              Abrir
-            </Link>
-          </div>
-          {temas.length === 0 ? (
-            <p className="suave">Tus temas aparecerán aquí, ordenados por tu actividad.</p>
-          ) : (
-            <ul className="filas" aria-label="Temas recientes">
-              {temas.slice(0, 4).map((t) => (
-                <li key={t.id}>
-                  <Link href={`/espacios/${t.id}`} className="fila fila-enlace fila-fuente">
-                    <span className="fila-titulo">{t.titulo}</span>
-                    <span className="fila-dato">
-                      {t.fuentes} {t.fuentes === 1 ? 'fuente' : 'fuentes'}
-                    </span>
-                    <span className="fila-dato" aria-hidden="true">
-                      <Icono nombre="derecha" tamano={16} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
+      <section className="inicio-seccion" aria-labelledby="titulo-explorar">
+        <div className="inicio-seccion-cabecera">
+          <h2 id="titulo-explorar">Explora y aprende</h2>
+          <Link href="/aprendizaje/experiencias" className="enlace-accion">
+            Ver todo
+          </Link>
+        </div>
+        {GALERIA.map((g) => (
+          <div key={g.id} className="galeria-grupo" role="group" aria-labelledby={`galeria-${g.id}`}>
+            <div className="galeria-grupo-cabecera">
+              <h3 id={`galeria-${g.id}`}>{g.titulo}</h3>
+              <p className="suave">{g.texto}</p>
+            </div>
+            <ul className="lienzos lienzos-galeria">
+              {g.items.map((i) => {
+                const e = resumen(i.clave);
+                if (!e) return null;
+                return (
+                  <li key={i.clave}>
+                    <Link className="lienzo-tarjeta" href={`/aprendizaje/experiencias/${e.clave}`}>
+                      <MiniaturaPizarra tipo={i.miniatura} />
+                      <span className="lienzo-tarjeta-texto">
+                        <span className="lienzo-etiqueta">{e.disciplina}</span>
+                        <span className="lienzo-titulo">{e.titulo}</span>
+                        <span className="lienzo-meta">{e.descripcion}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
-          )}
-        </section>
-
-        <section className="inicio-modulo" aria-labelledby="titulo-mod-examenes">
-          <div className="bloque-cabecera">
-            <h2 id="titulo-mod-examenes" className="titulo-bloque">
-              <Icono nombre="examen" tamano={18} /> Exámenes
-            </h2>
-            <Link href="/examenes" className="enlace-accion">
-              Abrir
-            </Link>
           </div>
-          <Suspense>
-            <Preparaciones compacta />
-          </Suspense>
-        </section>
-      </div>
+        ))}
+      </section>
+
+      <section className="inicio-seccion" aria-labelledby="titulo-examenes">
+        <div className="inicio-seccion-cabecera">
+          <h2 id="titulo-examenes">Tus exámenes</h2>
+        </div>
+        <Suspense>
+          <Preparaciones compacta />
+        </Suspense>
+      </section>
     </div>
   );
 }

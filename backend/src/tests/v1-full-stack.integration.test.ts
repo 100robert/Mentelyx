@@ -76,7 +76,7 @@ const clave = () => `k${crypto.randomUUID().replaceAll('-', '')}`;
 
 async function registrar(nombre: string) {
   const correo = `v1-${crypto.randomUUID().slice(0, 8)}@ejemplo.test`;
-  const r = await pedir('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre, correo, contrasena: 'clave-ficticia-123' }) });
+  const r = await pedir('/auth/registro', { method: 'POST', body: JSON.stringify({ nombre, correo, contrasena: 'clave-de-prueba-123', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' }) });
   expect(r.estado).toBe(201);
   return { cookie: r.cookies, correo, id: r.cuerpo.data.usuarioId as string };
 }
@@ -349,13 +349,13 @@ describe('Flujo C · aislamiento entre cuentas y seguridad de la cuenta', () => 
     expect(pref.cuerpo.data.herramientasVisuales).toEqual(['grafico', 'pasos']);
     expect((await pedir('/cuenta/me/preferencias', { cookie: B.cookie })).cuerpo.data.profundidad).toBeNull(); // B no ve las de A
 
-    const otra = await pedir('/auth/login', { method: 'POST', body: JSON.stringify({ correo: A.correo, contrasena: 'clave-ficticia-123' }) });
+    const otra = await pedir('/auth/login', { method: 'POST', body: JSON.stringify({ correo: A.correo, contrasena: 'clave-de-prueba-123' }) });
     const sesiones = await pedir('/auth/sesiones', { cookie: A.cookie });
     expect(sesiones.cuerpo.data.length).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(sesiones.cuerpo.data)).not.toMatch(/token/i);
-    const mal = await pedir('/auth/contrasena/cambio', json('POST', { actual: 'no-es-esta', nueva: 'clave-ficticia-456' }, A.cookie));
+    const mal = await pedir('/auth/contrasena/cambio', json('POST', { actual: 'no-es-esta', nueva: 'clave-de-prueba-456' }, A.cookie));
     expect(mal.estado).toBe(400);
-    const bien = await pedir('/auth/contrasena/cambio', json('POST', { actual: 'clave-ficticia-123', nueva: 'clave-ficticia-456' }, A.cookie));
+    const bien = await pedir('/auth/contrasena/cambio', json('POST', { actual: 'clave-de-prueba-123', nueva: 'clave-de-prueba-456' }, A.cookie));
     expect(bien.estado).toBe(200);
     const nuevaCookie = bien.cookies || A.cookie;
     expect((await pedir('/auth/sesion', { cookie: otra.cookies })).estado).toBe(401); // la otra sesión quedó revocada

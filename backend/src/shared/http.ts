@@ -1,7 +1,8 @@
 import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { z, type Hook } from '@hono/zod-openapi';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ESTADO_HTTP, RECUPERABLE, type CodigoError } from '@mentelyx/contratos';
+import { ESTADO_HTTP, MENSAJE_CONTRASENA, RECUPERABLE, type CodigoError, type MotivoContrasena } from '@mentelyx/contratos';
 import { ErrorAplicacion } from './errores';
 import { registrar } from './registro';
 
@@ -30,6 +31,9 @@ export const manejarErrores: ErrorHandler = (err, c) => {
   // Errores de dominio de autorización por recurso: «no encontrado» para no revelar recursos ajenos.
   if (err instanceof Error && err.name === 'RecursoNoEncontrado') return responderFallo(c, 'RECURSO_NO_ENCONTRADO', err.message);
   if (err instanceof Error && err.name === 'ZodError') return responderFallo(c, 'ENTRADA_INVALIDA', 'La solicitud no cumple el contrato.');
+  // Cuerpo ilegible (JSON malformado, Content-Type inesperado): Hono lanza HTTPException 4xx. Es un error del
+  // cliente, no un 500 (auditoría OWASP A10, 02/12/2026). El mensaje de la biblioteca no se devuelve.
+  if (err instanceof HTTPException && err.status >= 400 && err.status < 500) return responderFallo(c, 'ENTRADA_INVALIDA', 'La solicitud no cumple el contrato.');
   // EQ-20 (hallazgo de la carga del 27/11/2026): una dependencia de datos inalcanzable es 503 recuperable, no 500.
   if (esFalloDeDependencia(err)) {
     registrar('warn', 'dependencia_no_disponible', { requestId: c.get('requestId'), tipo: err instanceof Error ? err.name : typeof err });
@@ -54,11 +58,22 @@ export function esFalloDeDependencia(err: unknown): boolean {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- firma genérica de la biblioteca
 export const ganchoValidacion: Hook<any, any, any, any> = (resultado, c) => {
   if (resultado.success) return undefined;
+  // Contraseña nueva rechazada por la política: el motivo concreto ayuda al usuario y no revela nada de otras cuentas.
+  const politica = (resultado.error?.issues ?? []).find((i) => i.code === 'custom' && i.params?.motivoContrasena);
+  if (politica?.code === 'custom') {
+    const motivo = politica.params!.motivoContrasena as MotivoContrasena | 'REPETIDA';
+    const mensaje = motivo === 'REPETIDA' ? 'La nueva contraseña debe ser distinta de la actual.' : MENSAJE_CONTRASENA[motivo];
+    return responderFallo(c, 'ENTRADA_INVALIDA', mensaje, { campo: String(politica.path[0] ?? 'contrasena'), motivo });
+  }
   // La única cabecera validada por contrato es Idempotency-Key (API, sección 1, punto 6).
   if (resultado.target === 'header') return responderFallo(c, 'CLAVE_IDEMPOTENCIA_REQUERIDA', 'Falta una cabecera Idempotency-Key válida (8–100 caracteres [A-Za-z0-9_-]).');
   return responderFallo(c, 'ENTRADA_INVALIDA', 'La solicitud no cumple el contrato.');
 };
 
+/** Añade al esquema la incidencia de la política de contraseñas (ASVS V6.2); `ganchoValidacion` la traduce a un mensaje claro. */
+export function validarContrasenaNueva(ctx: z.RefinementCtx, campo: string, motivo: MotivoContrasena | 'REPETIDA' | null) {
+  if (motivo) ctx.addIssue({ code: 'custom', path: [campo], message: 'Contraseña rechazada por la política', params: { motivoContrasena: motivo } });
+}
 /** `Idempotency-Key` obligatoria en operaciones con efectos (API, sección 1, punto 6), documentada en OpenAPI. */
 export const CabeceraIdempotencia = z.object({
   'idempotency-key': z

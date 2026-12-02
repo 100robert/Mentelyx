@@ -6,4 +6,5 @@ import './components/carpetas.css';
 export { ExploradorCarpetas } from './components/explorador';
 export { Dialogo } from './components/dialogo';
 export { MenuAcciones, type Accion } from './components/menu-acciones';
-export type { Carpeta, Elemento, Modulo } from './tipos';
+export type { Carpeta, Elemento, Modulo, TipoPizarra } from './tipos';
+export { crearCarpeta, listarCarpetas, listarElementos, moverElemento, ServicioNoDisponible, ubicacionDe } from './api';

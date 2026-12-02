@@ -23,11 +23,15 @@ export default async function SesionPagina({ params }: { params: Promise<{ id: s
   if (!r.datos) notFound();
   const s = r.datos;
   const tema = s.espacioId ? (await apiServidor<Espacio>(`/espacios/${encodeURIComponent(s.espacioId)}`)).datos : undefined;
+  // Tipo de pizarra: el de la carpeta del tema o, si la sesión está suelta en una carpeta, el de esa carpeta.
+  const ubicacion = await apiServidor<{ carpeta: { pizarra: 'NUMERICA' | 'TEXTO' } | null }>(tema ? `/carpetas/ubicacion?tipo=TEMA&id=${encodeURIComponent(tema.id)}` : `/carpetas/ubicacion?tipo=SESION&id=${encodeURIComponent(s.id)}`);
+  const pizarra = ubicacion.datos?.carpeta?.pizarra;
   return (
     <EspacioEstudio
-      migas={[{ texto: 'Aprendizaje', href: '/aprendizaje' }, ...(tema ? [{ texto: tema.titulo, href: `/espacios/${tema.id}?sesion=${s.id}` }] : [{ texto: 'Sesiones', href: '/tutor' }]), { texto: s.titulo }]}
+      migas={[{ texto: 'Historial', href: '/aprendizaje' }, ...(tema ? [{ texto: tema.titulo, href: `/espacios/${tema.id}?sesion=${s.id}` }] : [{ texto: 'Sesiones', href: '/tutor' }]), { texto: s.titulo }]}
       titulo={s.titulo}
       bloques={bloquesDeMensajes(s.listaMensajes)}
+      {...(pizarra ? { pizarra } : {})}
       tutor={{ superficie: 'TUTOR', conversacionId: s.id, expiraEn: s.expiraEn, ...(tema ? { espacioId: tema.id } : {}) }}
       {...(tema ? { fuentes: tema.listaFuentes } : {})}
     />

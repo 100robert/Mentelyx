@@ -46,14 +46,23 @@ const estiloDe = (h: Herramienta): keyof typeof ESTILO_INICIAL => (h === 'lapiz'
  * El historial incluye los bloques propios (insertar una ecuación se deshace igual que un trazo); los cambios llegan
  * agrupados (un trazo completo, un borrado completo), nunca por cada movimiento del puntero.
  */
-export function usePizarra(o: { sincronizarPropios: (propios: Bloque[]) => void; soloLectura?: boolean; inicial?: Elemento[] | undefined; propiosIniciales?: Bloque[] }) {
+export function usePizarra(o: {
+  sincronizarPropios: (propios: Bloque[]) => void;
+  soloLectura?: boolean;
+  inicial?: Elemento[] | undefined;
+  propiosIniciales?: Bloque[];
+  /** Según el tipo de pizarra: cuadrícula para cálculos, limpio para letras (una preferencia guardada manda). */
+  fondoInicial?: Fondo;
+  /** Texto como expresión matemática por omisión (pizarra numérica) o como texto (pizarra de letras). */
+  expresionInicial?: boolean;
+}) {
   const [historial, setHistorial] = useState<Historial<Instantanea>>(() => crearHistorial({ elementos: o.inicial ?? [], propios: o.propiosIniciales ?? [] }));
   const [herramienta, setHerramientaEstado] = useState<Herramienta>('seleccion');
   const [estilos, setEstilos] = useState(ESTILO_INICIAL);
-  const [fondo, setFondoEstado] = useState<Fondo>('cuadricula');
+  const [fondo, setFondoEstado] = useState<Fondo>(o.fondoInicial ?? 'cuadricula');
   const [seleccion, setSeleccion] = useState<Seleccion>(VACIA);
   const [borrador, setBorrador] = useState<ModoBorrador>('todo');
-  const [expresion, setExpresion] = useState(true);
+  const [expresion, setExpresion] = useState(o.expresionInicial ?? true);
   const [escala, setEscala] = useState(1);
   const [aviso, setAviso] = useState<string | null>(null);
   const controles = useRef<ControlesVista | null>(null);

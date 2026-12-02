@@ -1,5 +1,6 @@
-/** Aprendizaje: empezar temas con lenguaje natural, organizarlos en carpetas propias y retomar sesiones. API pública. */
+/** Historial de conversaciones por asignatura (carpetas con tipo de pizarra) y empezar con lenguaje natural. API pública. */
 import './components/aprendizaje.css';
 export { EmpezarTema } from './components/empezar-tema';
 export { primeraPregunta } from './primera-pregunta';
-export { ModuloAprendizaje, type Tema, type Sesion } from './components/modulo-aprendizaje';
+export { HistorialConversaciones, NOMBRE_PIZARRA } from './components/historial';
+export type { Tema, Sesion } from './tipos';

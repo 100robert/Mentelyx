@@ -1445,3 +1445,140 @@ El código de autenticación (Better Auth, cookies, CSRF y Origin) funciona y no
 - `mentelyx-build` sirve su propia copia en `/app`, que no se monta desde el repositorio. Le faltan 2 archivos de `main`: `preparaciones-v1.use-cases.ts` (corrección de `procedencia`) y `shared/http.ts` (503 de EQ-20). Hay que sincronizarlo y recompilar antes de la demo.
 - El sondeo final cuenta como un intento en el límite de inicio de sesión (≤ 120 por minuto e IP).
 - Sin push: commits locales en `main`.
+
+## 29. Auditoría de seguridad OWASP y correcciones (02/12/2026, Claude Code)
+
+**Alcance:** OWASP Top 10 (2025) y ASVS V6.2 contra el entorno local (Docker y `wrangler dev`), con cuentas sintéticas; sin producción, Neon ni Atlas. Detalle y riesgos aceptados en [seguridad y autenticación, sección 10](../../02-arquitectura-software/seguridad-y-autenticacion.md).
+
+**Corregido (con prueba de regresión):**
+- Contraseñas débiles aceptadas (A07): política compartida en `packages/contratos/src/contrasena.ts`, aplicada en `POST /auth/registro` y `POST /auth/contrasena/cambio` y anticipada en los formularios de la web.
+- JSON malformado o `Content-Type` inesperado → 500 (A10): ahora 400 `ENTRADA_INVALIDA` (`backend/src/shared/http.ts`).
+- Sin CSP en la web (A02): `Content-Security-Policy` en `frontend/next.config.ts`.
+
+**Datos de prueba afectados por la política:** la demostración pasa a `Cuaderno-Ficticio-2026` y la carga a `Simulacro-Ficticio-2026` (`sembrar-demo.mjs` y `preparar-datos-carga.mjs` migran solas las cuentas antiguas). Thunder usa `Coleccion-Ficticia-2026` y el nombre «Estudiante Prueba». La prueba V1 de integración usa `clave-de-prueba-123`.
+
+**Resultados reales:**
+- Batería OWASP: 52/53 tras corregir (el caso de tiempo se descartó con mediciones repetidas).
+- typecheck y lint OK; Vitest unitarias 210/210 e integración 62/62; Jest 71/71.
+- Humo E2E 16/16, flujos V1 9/9 y contrato Thunder 57/57 contra el entorno local.
+- `pnpm audit --prod`: 2 avisos moderados en herramientas de compilación (fuera del Worker).
+
+**Entorno:** se resolvió el pendiente de la sección 28: el código de `backend`, `frontend` y `packages` se copió a `mentelyx-build` (sin archivos `.env`; copia previa en `/tmp/app-src-antes-2026-12-02.tgz` dentro del contenedor) y la web se recompiló con OpenNext.
+
+**Pendiente:**
+- `README.md` (línea 205) y SDD (sección de reglas de M1) todavía citan la contraseña de demostración anterior y «8 a 128 caracteres» sin la política; tienen cambios sin commit de otra sesión y no se tocaron.
+- La prueba de integración inestable de `mvp-vertical.integration.test.ts` (presupuesto `PROVEEDOR:prueba-incierta`) sigue sin corregir.
+- Decisiones del propietario: plan Workers (CPU de scrypt), `bodyLimit` por ruta y comprobación de contraseñas filtradas.
+
+## 28. Ajustes pedidos por el propietario: Inicio, historial por asignatura y tipo de pizarra (02/12/2026, Claude Code)
+
+**Cambios:**
+- **Inicio**, al estilo Figma o Miro:
+  - campo grande y centrado como prioridad;
+  - botón visible «Prepararme para un examen»;
+  - pizarras recientes como tarjetas que se abren con un clic (sin «Continuar» ni «Ver la sesión»);
+  - galería «Explora y aprende» con ejercicios resueltos, diseños 3D explicativos e ilustraciones.
+- **Barra lateral:** «Aprendizaje» pasa a llamarse «Historial de conversaciones».
+- **`/aprendizaje`:** asignaturas (carpetas por curso, con subcarpetas) y conversaciones sueltas. Se puede mover una conversación a una carpeta y empezar una nueva dentro de ella.
+- **Carpetas:** al crearlas se pregunta «¿Habrá cálculos numéricos?». La respuesta se guarda en la carpeta (backend M2: columna `board_type`, migración aditiva 0008 aplicada solo al PostgreSQL local, y ruta `GET /carpetas/ubicacion`; detalle en el diseño de API, 12.1).
+- **Pizarra:**
+  - el modo sale de la entrada del Tutor y pasa a un botón flotante abajo a la derecha, solo en la pizarra numérica;
+  - en la de letras no hay modos, ecuación ni gráfico;
+  - cada experiencia declara su tipo de pizarra.
+- **Tarjeta «Continúa donde lo dejaste»** en `/espacios`: también se abre con un clic.
+
+**No se tocaron** los archivos de autenticación y de auditoría que otra sesión tenía en edición.
+
+**Pruebas:**
+- `pnpm test`: 210/210;
+- integración nueva `pizarra-carpetas.integration.test.ts`: 2/2, con PostgreSQL real;
+- `tsc` del backend y del frontend, y ESLint de lo cambiado: OK;
+- recorrido en Chrome: 13/13 (Inicio, historial, diálogo de carpeta, pizarra numérica con modos, pizarra de letras sin modos y móvil sin desborde).
+
+**Pendiente:**
+- miniaturas reales de cada pizarra (hoy, dibujos genéricos);
+- quitar una conversación de una carpeta (falta la ruta);
+- barra de desplazamiento horizontal en Inicio con la barra lateral abierta, que ya existía antes de este cambio.
+
+**Desplazamiento en la pizarra (02/12/2026, a pedido del propietario):**
+- Clic derecho sostenido, o clic central, y arrastrar mueve la pizarra en cualquier dirección.
+- Un clic derecho quieto sobre el contenido conserva el menú del navegador (por ejemplo, para copiar).
+- Barras de desplazamiento vertical y horizontal, como en Figma: muestran la parte visible del total y se arrastran o se pulsan para avanzar una pantalla. La horizontal se oculta cuando todo cabe a lo ancho.
+- En pantallas táctiles no hay barras: el dedo desplaza.
+- Verificado en Chrome: 4/4.
+
+## 30. Perfil académico: nivel educativo y condición de edad (02/12/2026, Claude Code)
+
+**Petición del propietario:** «Mentelyx es por niveles educativos y eso nos falta». Decisiones del 02/12/2026: preguntar si la persona es mayor de edad (sin fecha de nacimiento) y tomar de la documentación lo que pasa con cada tipo de usuario. Formalizado en **ADR-095** (modifica ADR-089 en V1). Contrato: diseño de API, 12.13.
+
+**Qué hay ahora:**
+
+- **Registro:** pide el nivel educativo (Primaria, Secundaria, Preuniversitario, Universitario) y «¿Eres mayor de edad (18 años o más)?». Ambos son obligatorios en la API y en el formulario.
+- **Configuración:** nueva sección «Perfil académico» para ver y cambiar los dos datos (`GET`/`PUT /usuarios/me/perfil-academico`). Una cuenta creada antes ve el aviso para completarlo.
+- **Persistencia:** migración `0009_perfil_academico` (aditiva), tabla `m1_users.user_academic_profiles`. Aplicada solo a la base local de Docker. Neon sigue en 0007 y le faltan 0008 y 0009.
+- **Tutor:** prompt `tutor-sistema/v3`. El nivel va en el mensaje del sistema; el texto fijo «secundaria y preuniversitarios» pasa a «desde Primaria hasta la Universidad».
+- **Menores (R-PRIV-3, MEN-01):** con un proveedor fuera de `PROVEEDORES_ZDR` (NVIDIA en las demos locales; en el despliegue, cualquier proveedor externo sin contrato de retención cero; el propietario confirmó el 02/12/2026 que NVIDIA no se usará desplegado), un menor o una cuenta sin perfil recibe `403 FUNCION_NO_DISPONIBLE_PARA_CUENTA` antes de consumir la tasa o reservar recursos. Con Workers AI y con el simulado no hay bloqueo.
+- **Tipos de usuario en V1:** solo Estudiante (Docente sigue pospuesto por ADR-093). Lo que la documentación reserva al «universitario adulto», como las tutorías remuneradas, sigue pospuesto.
+- **Llamadas al registro actualizadas:** pruebas de integración y de Workers, `humo-e2e`, `tutor-real-e2e`, `sembrar-demo` (además completa el perfil de las cuentas de demostración existentes), `preparar-datos-carga` y la colección de Thunder Client (60 solicitudes, 3 nuevas).
+- **Corrección menor:** la prueba nueva de carpetas de otra sesión no compilaba (`proveedorIa: null`) y se arregló. Además, los `fieldset` de Configuración pierden el borde por defecto del navegador.
+
+**Validación (ejecutada el 02/12/2026):**
+
+| Comprobación | Resultado |
+|---|---|
+| `tsc` (contratos, backend, frontend) y ESLint con 0 avisos | OK |
+| Vitest unitarias y arquitectura | 23 archivos, 226 pruebas |
+| Vitest integración (PostgreSQL y MongoDB locales) | 8 archivos, 72 pruebas, de ellas 8 nuevas del perfil académico |
+| Vitest en workerd | 2 archivos, 5 pruebas |
+| Jest | 8 suites, 71 pruebas |
+| MIG-04 (base vacía local) | 10 migraciones, sin deriva |
+
+En el navegador (API `local-nvidia` en 8790 y `next dev` en 8791):
+
+- el formulario envía `nivelEducativo` y `condicionEdad`;
+- Configuración muestra y guarda el perfil;
+- un menor recibe 403 con 0 consumidas y 0 reservadas;
+- con NVIDIA real, la misma pregunta («¿Qué es una fracción?») devuelve para Primaria un ejemplo con una pizza en 4,0 s, y para Universitario «el cociente de dos números enteros… el denominador no puede ser cero» en 9,9 s.
+
+**Limitación del entorno, no del código:** en `next dev` el registro y el inicio de sesión responden 503. El limitador de M1 falla cerrado sin `CF-Connecting-IP`, y Node no la añade. La web servida por Wrangler (OpenNext, compilado en Linux) sí la añade.
+
+**Pendiente:** consentimiento parental por correo y verificación de edad (proveedor de correo y PEND-02) antes de abrir el registro a menores reales; aplicar 0008 y 0009 en Neon antes de desplegar. Sin commit: según lo acordado, lo publica la otra sesión.
+
+## 31. Despliegue académico en Cloudflare: verificación y preparación (02/12/2026, Claude Code)
+
+**Estado encontrado (solo lectura, sin imprimir valores):**
+- `mentelyx-api` responde en workers.dev con la versión `031ddb71`, del código de `origin/main` `5590c89`, y el entorno `demostracion`. `/api/v1/salud` da 200.
+- Un registro sintético (`@example.test`) da 201 y el listado de conversaciones da 200. Esto prueba que el Worker desplegado llega a Neon y a Atlas.
+- En la versión activa, `AUTH_SECRET` figura como variable de texto plano. La versión posterior `d13a87b0` ya lo guarda como secreto, pero no está desplegada. El siguiente despliegue toma los tres secretos.
+- `mentelyx-web` aún no existe (error 1042).
+
+**Cambios:**
+- `backend/wrangler.jsonc` (`env.demostracion`):
+  - `AUTH_URL` y `AUTH_ORIGENES` con `https://mentelyx-web.roberamqui.workers.dev`;
+  - `workers_dev` y `preview_urls` en `false`.
+- `worker-configuration.d.ts` regenerado.
+- Infraestructura, sección 9.6, actualizada.
+- `wrangler deploy --env demostracion --dry-run`: bindings `ARCHIVOS` (R2 `mentelyx-archivos`), `AI` y las vars nuevas.
+
+**Datos:**
+- Neon `development`: el registro sintético aparece con las credenciales locales, lo que identifica la rama. Se aplicaron 0008 y 0009 por la conexión directa; las migraciones pasaron de 8 a 10. `production` no se tocó.
+- Atlas: `backend/scripts/preparar-mongo.mjs` es idempotente; el validador y los índices de `tutor_conversaciones` y `question_banks` están confirmados. El resolvedor DNS local rechaza SRV, por eso el script se ejecuta con resolvedores públicos precargados.
+
+**Regresión:**
+
+| Prueba | Resultado |
+|---|---|
+| typecheck | OK |
+| lint | OK |
+| Vitest unitarias y de arquitectura | 226 |
+| Vitest integración | 72 |
+| Workers | 5 |
+| Jest | 71 |
+| Gitleaks, cambios pendientes | 0 hallazgos |
+| Gitleaks, historial | 6, el falso positivo conocido de 27.1 |
+
+**Pendiente:**
+- el commit coordinado y el push (autorización del propietario);
+- crear `mentelyx-web` en Workers Builds;
+- la regla permanente de Atlas para Workers;
+- retirar el usuario antiguo de Atlas si ya no se usa.

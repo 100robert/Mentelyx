@@ -25,7 +25,13 @@ export default async function TemaPagina({ params, searchParams }: { params: Pro
   if (!(await sesionActual())) redirect(`/auth/ingresar?siguiente=/espacios/${id}`);
   const espacio = await apiServidor<Detalle>(`/espacios/${encodeURIComponent(id)}`);
   if (espacio.estado === 404 || espacio.estado === 400 || !espacio.datos) notFound();
-  const [conversaciones, derechos] = await Promise.all([apiServidor<Conversacion[]>('/tutor-ia/conversaciones'), apiServidor<Derechos>('/suscripciones/me/derechos')]);
+  const [conversaciones, derechos, ubicacion] = await Promise.all([
+    apiServidor<Conversacion[]>('/tutor-ia/conversaciones'),
+    apiServidor<Derechos>('/suscripciones/me/derechos'),
+    // La carpeta (asignatura) decide el tipo de pizarra: numérica o de letras. Sin carpeta, la pizarra lo deduce del contenido.
+    apiServidor<{ carpeta: { id: string; nombre: string; pizarra: 'NUMERICA' | 'TEXTO' } | null }>(`/carpetas/ubicacion?tipo=TEMA&id=${encodeURIComponent(id)}`),
+  ]);
+  const carpeta = ubicacion.datos?.carpeta ?? null;
   const delTema = (conversaciones.datos ?? []).filter((c) => c.espacioId === id).sort((a, b) => b.actualizadaEn.localeCompare(a.actualizadaEn));
   const pedida = typeof sp.sesion === 'string' ? delTema.find((c) => c.id === sp.sesion) : undefined;
   const actual = sp.nueva === '1' ? undefined : (pedida ?? delTema[0]);
@@ -38,9 +44,10 @@ export default async function TemaPagina({ params, searchParams }: { params: Pro
   return (
     <EspacioEstudio
       key={actual?.id ?? 'nueva'}
-      migas={[{ texto: 'Aprendizaje', href: '/aprendizaje' }, { texto: 'Temas', href: '/espacios' }, { texto: e.titulo }]}
+      migas={[{ texto: 'Historial', href: '/aprendizaje' }, ...(carpeta ? [{ texto: carpeta.nombre, href: `/aprendizaje?carpeta=${carpeta.id}` }] : []), { texto: e.titulo }]}
       titulo={e.titulo}
       bloques={bloques}
+      {...(carpeta ? { pizarra: carpeta.pizarra } : {})}
       tutor={{
         superficie: 'TUTOR',
         espacioId: e.id,

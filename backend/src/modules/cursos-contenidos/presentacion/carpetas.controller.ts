@@ -2,7 +2,7 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { Fallo, exito } from '@mentelyx/contratos';
 import { CabeceraIdempotencia, ganchoValidacion, responderOk, type VariablesBase } from '../../../shared/http';
 import { exigirActor, exigirClaveIdempotencia, type ResolverActor } from '../../../shared/sesion';
-import { CambiarCarpetaRequest, CrearCarpetaRequest, Modulo, MoverElementoRequest, type crearCasosCarpetas } from '../aplicacion/carpetas.use-cases';
+import { CambiarCarpetaRequest, CrearCarpetaRequest, Modulo, MoverElementoRequest, TipoPizarraEsquema, UbicacionRequest, type crearCasosCarpetas } from '../aplicacion/carpetas.use-cases';
 
 const json = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json': { schema } } });
 const errores = {
@@ -11,7 +11,7 @@ const errores = {
   403: { description: 'Origen o CSRF inválido', ...json(Fallo) },
   404: { description: 'No encontrada (o de otra cuenta)', ...json(Fallo) },
 };
-const Carpeta = z.object({ id: z.uuid(), modulo: Modulo, nombre: z.string(), padreId: z.uuid().nullable(), estado: z.enum(['ACTIVA', 'ARCHIVADA']), elementos: z.number().int(), actualizadaEn: z.string() });
+const Carpeta = z.object({ id: z.uuid(), modulo: Modulo, nombre: z.string(), padreId: z.uuid().nullable(), estado: z.enum(['ACTIVA', 'ARCHIVADA']), pizarra: TipoPizarraEsquema, elementos: z.number().int(), actualizadaEn: z.string() });
 const Elemento = z.object({ id: z.uuid(), tipo: z.enum(['TEMA', 'SESION', 'PREPARACION']), titulo: z.string(), carpetaId: z.uuid().nullable(), actualizadoEn: z.string() });
 const Id = z.object({ id: z.uuid() });
 const duplicado = { 409: { description: 'Nombre repetido entre hermanas (NOMBRE_DUPLICADO)', ...json(Fallo) } };
@@ -22,6 +22,12 @@ const rutas = {
     path: '/carpetas',
     request: { query: z.object({ modulo: Modulo, estado: z.enum(['ACTIVA', 'ARCHIVADA']).default('ACTIVA') }) },
     responses: { 200: { description: 'Árbol plano de carpetas del módulo', ...json(exito(z.array(Carpeta))) }, ...errores },
+  }),
+  ubicacion: createRoute({
+    method: 'get',
+    path: '/carpetas/ubicacion',
+    request: { query: UbicacionRequest },
+    responses: { 200: { description: 'Carpeta que contiene el elemento, o null si está en la raíz', ...json(exito(z.object({ carpeta: Carpeta.nullable() }))) }, ...errores },
   }),
   crear: createRoute({
     method: 'post',
@@ -66,6 +72,10 @@ export function crearRutasCarpetas(deps: { resolverActor: ResolverActor; casos: 
   app.openapi(rutas.listar, async (c) => {
     const q = c.req.valid('query');
     return ok(c, await deps.casos.listar(await actor(c), q.modulo, q.estado));
+  });
+  app.openapi(rutas.ubicacion, async (c) => {
+    const q = c.req.valid('query');
+    return ok(c, { carpeta: await deps.casos.ubicacionDe(await actor(c), q.tipo, q.id) });
   });
   app.openapi(rutas.crear, async (c) => {
     const r = await deps.casos.crear(await actor(c), exigirClaveIdempotencia(c.req.raw.headers), c.req.valid('json'));

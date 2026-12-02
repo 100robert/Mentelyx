@@ -90,7 +90,7 @@ await paso('Better Auth · CSRF: un registro desde un origen ajeno no crea la cu
   const r = await fetch(`${BASE}/api/v1/auth/registro`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: 'https://sitio-ajeno.example' },
-    body: JSON.stringify({ nombre: 'Intruso', correo: intruso, contrasena: 'Clave-sintetica-2026' }),
+    body: JSON.stringify({ nombre: 'Intruso', correo: intruso, contrasena: 'Clave-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' }),
   });
   exigir(r.status !== 201 && r.headers.getSetCookie().length === 0, `estado ${r.status}`);
   // Desde el origen propio, esa cuenta no existe: el rechazo ocurrió antes de crearla.
@@ -99,7 +99,7 @@ await paso('Better Auth · CSRF: un registro desde un origen ajeno no crea la cu
   return `origen ajeno → ${r.status}, sin cookie; la cuenta no se creó (login 401)`;
 });
 await paso('Registro (Better Auth vía service binding)', async () => {
-  const { r, json } = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Estudiante Humo', correo, contrasena: 'Clave-sintetica-2026' } });
+  const { r, json } = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Estudiante Humo', correo, contrasena: 'Clave-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } });
   exigir(r.status === 201, `estado ${r.status} ${JSON.stringify(json?.error)}`);
   cookie = r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   exigir(/session_token=/.test(cookie), 'sin cookie de sesión');
@@ -157,7 +157,7 @@ await paso('Persistencia y recuperación · /tutor y /tutor/[id] (SSR)', async (
 await paso('Autorización por recurso · otro usuario no ve el espacio', async () => {
   const propio = cookie;
   cookie = '';
-  const otro = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Otro Usuario', correo: `humo+${crypto.randomUUID().slice(0, 8)}@ejemplo.test`, contrasena: 'Clave-sintetica-2026' } });
+  const otro = await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Otro Usuario', correo: `humo+${crypto.randomUUID().slice(0, 8)}@ejemplo.test`, contrasena: 'Clave-sintetica-2026', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } });
   cookie = otro.r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   const ajeno = await api(`/espacios/${espacioId}`);
   const conv = await api(`/tutor-ia/conversaciones/${conversacionId}`);

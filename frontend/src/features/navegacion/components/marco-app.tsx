@@ -14,7 +14,7 @@ export type EspacioMenu = { id: string; titulo: string };
 // Navegación de Mentelyx V1 (ADR-093): los dos módulos principales, separados, y lo que comparten.
 const ESTUDIO: Array<{ href: string; texto: string; icono: NombreIcono }> = [
   { href: '/inicio', texto: 'Inicio', icono: 'inicio' },
-  { href: '/aprendizaje', texto: 'Aprendizaje', icono: 'espacios' },
+  { href: '/aprendizaje', texto: 'Historial de conversaciones', icono: 'historial' },
   { href: '/examenes', texto: 'Exámenes', icono: 'examen' },
   { href: '/fuentes', texto: 'Mis fuentes', icono: 'fuente' },
 ];
@@ -133,9 +133,9 @@ export function MarcoApp({ espacios, children }: { espacios: EspacioMenu[]; chil
                 Ver los {espacios.length} temas
               </Link>
             )}
-            <Link href="/aprendizaje?empezar=1" className="barra-enlace barra-enlace-accion">
+            <Link href="/inicio?empezar=1" className="barra-enlace barra-enlace-accion">
               <Icono nombre="mas" />
-              <span className="barra-texto">Empezar un tema</span>
+              <span className="barra-texto">Nueva conversación</span>
             </Link>
           </section>
         )}

@@ -12,11 +12,12 @@ export function ExperienciaVista({ clave, disponibles }: { clave: string; dispon
   if (!e) return null;
   return (
     <EspacioEstudio
-      migas={[{ texto: 'Aprendizaje', href: '/aprendizaje' }, { texto: 'Experiencias', href: '/aprendizaje/experiencias' }, { texto: e.titulo }]}
+      migas={[{ texto: 'Inicio', href: '/inicio' }, { texto: 'Explorar', href: '/aprendizaje/experiencias' }, { texto: e.titulo }]}
       titulo={e.titulo}
       descripcion={e.descripcion}
       rotuloContenido="Ejemplo ilustrativo: contenido preparado por Mentelyx, no generado por IA. Tus preguntas al Tutor sí son reales y se guardan como una sesión."
       bloques={e.bloques}
+      pizarra={e.pizarra}
       tutor={{ superficie: 'LECCION', contexto: e.contexto, ...(disponibles ? { disponibles } : {}) }}
       {...(e.recorrido ? { recorrido: e.recorrido } : {})}
       {...(e.vinculos ? { vinculos: e.vinculos } : {})}

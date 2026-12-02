@@ -29,7 +29,7 @@ function textSummary(datos) {
 
 const BASE = (__ENV.BASE_URL || 'http://127.0.0.1:8792').replace(/\/$/, '');
 const ESCENARIO = __ENV.ESCENARIO || 'humo';
-const CONTRASENA = __ENV.CARGA_CONTRASENA || 'Carga-Ficticia-2026';
+const CONTRASENA = __ENV.CARGA_CONTRASENA || 'Simulacro-Ficticio-2026';
 const SALIDA = __ENV.SALIDA || 'docs/05-evaluacion-arquitectonica/evidencias/k6';
 const DATOS = JSON.parse(open('./datos-carga.json'));
 

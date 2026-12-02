@@ -6,11 +6,13 @@
 export type ModuloCarpeta = 'APRENDIZAJE' | 'EXAMENES';
 export type EstadoCarpeta = 'ACTIVA' | 'ARCHIVADA';
 export type TipoElemento = 'TEMA' | 'SESION' | 'PREPARACION';
+/** Tipo de pizarra de la asignatura: NUMERICA (con cálculos) o TEXTO (lectura y explicación). */
+export type TipoPizarra = 'NUMERICA' | 'TEXTO';
 
 export const PROFUNDIDAD_MAXIMA = 3;
 export const ELEMENTOS_POR_MODULO: Record<ModuloCarpeta, readonly TipoElemento[]> = { APRENDIZAJE: ['TEMA', 'SESION'], EXAMENES: ['PREPARACION'] };
 
-export type Carpeta = { id: string; modulo: ModuloCarpeta; nombre: string; padreId: string | null; estado: EstadoCarpeta; elementos: number; actualizadaEn: string };
+export type Carpeta = { id: string; modulo: ModuloCarpeta; nombre: string; padreId: string | null; estado: EstadoCarpeta; pizarra: TipoPizarra; elementos: number; actualizadaEn: string };
 export type Elemento = { id: string; tipo: TipoElemento; titulo: string; carpetaId: string | null; actualizadoEn: string };
 
 /** Títulos de los recursos propios por tipo: M2 (temas), M6 (sesiones) y M3 (preparaciones), vía API pública. */
@@ -22,8 +24,8 @@ export interface CarpetasRepositorio {
   obtener(ownerId: string, id: string): Promise<(Carpeta & { profundidad: number; alturaSubarbol: number }) | null>;
   /** Ancestros de `id` incluido él mismo (para detectar ciclos al mover). */
   ancestros(ownerId: string, id: string): Promise<string[]>;
-  crear(ownerId: string, c: { modulo: ModuloCarpeta; nombre: string; padreId: string | null }, operationKey: string, ahora: Date): Promise<{ carpeta: Carpeta; repetida: boolean }>;
-  actualizar(ownerId: string, id: string, cambios: { nombre?: string | undefined; padreId?: string | null | undefined; estado?: EstadoCarpeta | undefined }, ahora: Date): Promise<Carpeta>;
+  crear(ownerId: string, c: { modulo: ModuloCarpeta; nombre: string; padreId: string | null; pizarra: TipoPizarra }, operationKey: string, ahora: Date): Promise<{ carpeta: Carpeta; repetida: boolean }>;
+  actualizar(ownerId: string, id: string, cambios: { nombre?: string | undefined; padreId?: string | null | undefined; estado?: EstadoCarpeta | undefined; pizarra?: TipoPizarra | undefined }, ahora: Date): Promise<Carpeta>;
   /** Elimina la carpeta: subcarpetas y elementos pasan a la raíz del módulo (no se borran). */
   eliminar(ownerId: string, id: string): Promise<boolean>;
   elementos(ownerId: string, carpetaId: string): Promise<Array<{ tipo: TipoElemento; id: string }>>;

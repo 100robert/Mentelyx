@@ -402,3 +402,8 @@
 .pastilla:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .pastilla-grande { min-inline-size: 8rem; justify-content: center; font-size: var(--fs-cuerpo); }
 .pastilla input { accent-color: var(--color-ink); }
+/* Tarjeta «Continúa donde lo dejaste» que se abre con un clic (02/12/2026). */
+.continuar-enlace { color: var(--color-field-ink); text-decoration: none; }
+.continuar-enlace .continuar-texto { display: grid; }
+.continuar-enlace:hover { background: var(--color-field-2); }
+.continuar-enlace:focus-visible { outline: 3px solid var(--color-field-focus); outline-offset: 2px; }

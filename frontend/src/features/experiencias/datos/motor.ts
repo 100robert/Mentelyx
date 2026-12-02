@@ -20,6 +20,7 @@ export const motor: Experiencia = {
   disciplina: 'Ingeniería mecánica',
   descripcion: 'Gira el cigüeñal, separa las piezas y sigue el ciclo: admisión, compresión, combustión y escape.',
   contexto: 'Estoy estudiando un motor monocilíndrico de cuatro tiempos con un modelo 3D en corte (pistón, biela, cigüeñal, válvulas y bujía).',
+  pizarra: 'TEXTO',
   bloques: [
     {
       id: 'modelo',

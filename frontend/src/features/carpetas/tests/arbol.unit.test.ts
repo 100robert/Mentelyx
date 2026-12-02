@@ -3,7 +3,7 @@ import { buscar, destinosValidos, hijas, nombreDisponible, ruta } from '../arbol
 import type { Carpeta } from '../tipos';
 
 const c = (id: string, nombre: string, padreId: string | null, actualizadaEn = '2026-11-20T00:00:00Z'): Carpeta => ({
-  id, nombre, padreId, modulo: 'APRENDIZAJE', estado: 'ACTIVA', elementos: 0, actualizadaEn,
+  id, nombre, padreId, modulo: 'APRENDIZAJE', estado: 'ACTIVA', pizarra: 'TEXTO', elementos: 0, actualizadaEn,
 });
 // Astronomía > Agujeros negros > Horizonte ; Matemáticas
 const datos = [c('a', 'Astronomía', null), c('b', 'Agujeros negros', 'a', '2026-11-24T00:00:00Z'), c('h', 'Horizonte', 'b'), c('m', 'Matemáticas', null, '2026-11-25T00:00:00Z')];

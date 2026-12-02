@@ -5,7 +5,7 @@
 // Comprueba páginas SSR reales (Exámenes, preparación, Configuración) y los contratos V1 a través del mismo origen.
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:8788').replace(/\/$/, '');
 const ORIGEN = new URL(BASE).origin;
-const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Demo-Mentelyx-2026';
+const CONTRASENA = process.env.DEMO_CONTRASENA ?? 'Cuaderno-Ficticio-2026';
 const resultados = [];
 let cookie = '';
 const guardar = (r) => {

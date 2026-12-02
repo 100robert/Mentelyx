@@ -1,7 +1,7 @@
 # Auditoría documental de Mentelyx — estado
 
-**Actualizado:** 26/11/2026
-**Fase activa:** revisión de diseño externo — persistencia (AUD-03-05), después de completar la revisión documental del diseño interno M1–M7.
+**Actualizado:** 30/11/2026
+**Fase activa:** cierre verificable de los hallazgos originales F01–F09; la auditoría documental general permanece suspendida.
 **Alcance:** fases 0–2 completadas; actores, HU, RF, AC, EQ, restricciones, drivers y ADR fueron leídos y cotejados. Se completó la revisión documental de M1–M7, SOLID, patrones y el contraste estático con backend; siguen abiertos bloqueos de autorización/compensación y decisiones funcionales. Arquitectura general, persistencia, API, interfaces, C4 y SDD no están auditados íntegramente. No se ejecutó el Prompt 3 de integración final.
 
 ## Continuidad — corrección de hallazgos originales Codex
@@ -9,21 +9,28 @@
 - La tarea vigente suspende la auditoría general y verifica los nueve hallazgos F01–F09 del informe original; no se atribuye al informe ZIP el estado actual del árbol.
 - F01: se implementó el límite compartido por correo e IP confiable en las rutas propias de registro/login. Las cuatro pruebas de integración PostgreSQL pasan y el typecheck de backend pasa. Cierre local conforme al criterio automatizable; staging debe validar la IP de la topología y el umbral provisional de 120 intentos/IP/minuto, especialmente en redes compartidas.
 - F02: Origin/CSRF se revalidó con adaptador real en PostgreSQL, suite de Workers y navegador local. Cookies, preflight, rechazo sin mutación, operación autorizada y revocación pasan; se añadieron pruebas Workers y se aclaró el contrato documental. No se verificó un despliegue staging/producción.
-- F03: la restricción PostgreSQL `EXCLUDE` y el adaptador como árbitro idempotente se revalidaron contra PostgreSQL local. La suite P0 pasó 12/12, con ventanas concurrentes distintas, repetición exacta, rechazos de solape y verificación de contigüidad/SQLSTATE.
-- F04: ARQ-01 (`pnpm arq`), MIG-04 (13/13), PR-INF-01 en Workerd (5/5), autorización por recurso y presupuestos negativos (MVP vertical 22/22) pasan localmente según EVI-030. El build OpenNext se intentó el 26/11: Next compiló y TypeScript pasó, pero el bundle falló con `EPERM` al crear un symlink en Windows; WSL no permitió repetirlo (sesión systemd fallida y Node ausente). CI remota y reinstalación limpia desde lockfile/commit no ejecutadas; `0006` sigue sin rastrear. I-0 no se declara terminado (EVI-037).
+- F03: la restricción PostgreSQL `EXCLUDE` y el adaptador como árbitro idempotente se revalidaron contra PostgreSQL local. La suite P0 pasó 12/12, con ventanas concurrentes distintas, repetición exacta, rechazos de solape y verificación de contigüidad/SQLSTATE; la suite también pasó en CI GitHub #5.
+- F04: ARQ-01 (`pnpm arq`), MIG-04 (13/13), PR-INF-01 en Workerd (5/5), autorización por recurso y presupuestos negativos (MVP vertical 22/22) pasan localmente según EVI-030. La CI GitHub #5 pasó en `a994e004bfaf36b6a84bca8d28896a27529551dc`: instalación congelada, 4/4 jobs, migraciones/integración/Workerd, build OpenNext y humo E2E; ver EVI-038. El fallo local OpenNext `EPERM` en Windows queda como limitación del entorno local, no como bloqueo de F04. El criterio original F04 está satisfecho; I-0 como conjunto más amplio y producción no se declaran terminados por pendientes de nube, alertas/tableros y servicios reales.
 - F05: README, SDD y matriz se alinearon a 25/11/2026; se corrigieron referencia al SDD 2.0 y enlaces erróneos a la sección 16 de continuidad. La matriz conserva los EQ pendientes y marca solo la evidencia parcial ejecutada; links de evidencia llevan a EVI-027–030.
 - F06: la matriz delimita el alcance I-0 + MVP vertical y traza cada requisito funcional/técnico seleccionado a criterio, responsable, contrato/datos y prueba o pendiente explícito. Incluye denegación 404, límites 429 y estados de fallo `INCIERTA`/`FALLIDA`/`PARCIAL`.
 - F07: la matriz enlaza fuentes y páginas/diapositivas con criterios, documentos de decisión/ADR y validaciones pendientes. Se aclara que no se registró descarte en las ubicaciones revisadas y que los libros se revisaron de forma dirigida, no integral (EVI-033).
-- F08: el árbol activo apunta a `../img/enfoque-arquitectonico.png` y la imagen se abrió; escaneo local comprobó 402 destinos en 46 Markdown sin roturas. El destino nuevo aparece no rastreado y el nombre anterior eliminado staged; hallazgo resuelto en worktree, persistencia Git pendiente (EVI-034/037).
+- F08: el árbol activo apunta a `../img/enfoque-arquitectonico.png` y la imagen se abrió; escaneo local comprobó 402 destinos en 46 Markdown sin roturas. La imagen y la migración `0006` están rastreadas en `main`; F08 está persistido, sin requerir merge adicional (EVI-034/038).
 - F09: se separaron los porcentajes por cada medio, fijo publicado y mínimo de referencia; se marcó PagoEfectivo/Cuotéalo como medios asociados al mínimo según IM. La aritmética de porcentaje se verificó; contrato, FX, impuestos y combinación final siguen sin confirmar, por lo que no se declara viabilidad comercial (EVI-035).
-- El 26/11 se releyó íntegramente el informe HTML y las evidencias complementarias focales; las aceptaciones F01–F09 se cotejaron con el JSON original. Verificación final consolidada en HALLAZGOS/PENDIENTES/EVIDENCIAS (EVI-036/037). F01/F02 requieren staging, F04 conserva gates remotos y un build OpenNext bloqueado por el entorno, F08 requiere preservar el destino no rastreado y F09 sigue bloqueado por datos contractuales. No se declara cerrado I-0 ni la viabilidad comercial.
-- Siguiente paso: resolver esos bloqueos con sus responsables antes de afirmar cierre operativo. La auditoría documental general y el Prompt 3 siguen suspendidos.
+- El 30/11 se contrastó CI #5 y el estado Git actual con los criterios originales: F04 cumple su criterio en CI y F08 está rastreado en `main`. F01/F02 conservan validaciones de topología real antes de exposición pública; F09 sigue bloqueado por datos contractuales. I-0 global y la viabilidad comercial no se declaran completos.
+- Siguiente paso: obtener validación de staging para F01/F02 y la decisión/contrato comercial pendiente para F09; conservar los gates de nube y observabilidad aún pendientes para I-0. La auditoría documental general y el Prompt 3 siguen suspendidos.
 - Esta revalidación de F01–F09 no completa la auditoría documental general. Mantener sus registros como antecedente; no continuar AUD-03-* en esta tarea.
 
-## Resumen verificable
+## Continuidad Git — 30/11/2026
 
-- Rama actual: `reorganizacion-frontend`, HEAD `8883a42`. `main` y `origin/main` apuntan a `560de05`; la rama actual tiene dos commits posteriores. El árbol de trabajo contiene cambios staged, unstaged y untracked, incluidos cambios concurrentes de frontend, backend y documentación.
-- No se revirtieron ni sobrescribieron cambios. Se observan eliminaciones ya staged de `docs.zip`, del SDD bajo `docs/05-sdd/` y del registro antiguo en `docs/`; no se alteraron.
+- La tarea original ya está integrada en `main`: la rama activa es `main` en `a994e00`, sincronizada con `origin/main`; no hay ramas locales adicionales ni worktrees adicionales. No se creó una rama en esta sesión, por lo que no hay rama pendiente de unir.
+- El historial contiene `8e2e5e2` (“feat: implementación y validación arquitectónica Sprint 2”), descendiente de `8883a42`, y posteriormente `a994e00` en `main`. No se realizará un merge adicional.
+- Los únicos elementos no rastreados ahora son `marca/generado/` y `mentelyx-copilot/`, preservados sin inspeccionar/modificar porque son ajenos al hallazgo.
+- La ejecución CI #5 del commit `a994e00` completó instalación congelada, 4/4 jobs, build OpenNext y humo E2E; el detalle está en EVI-038. El fallo de symlink `EPERM` fue solo en el build local de Windows. No se abrirá PR ni se publicará desde esta tarea.
+
+## Resumen del diagnóstico inicial (25/11/2026)
+
+- En el snapshot inicial: rama `reorganizacion-frontend`, HEAD `8883a42`; `main` y `origin/main` apuntaban a `560de05`; el árbol tenía cambios staged, unstaged y untracked, incluidos cambios concurrentes de frontend, backend y documentación. El estado actual se registra arriba en «Continuidad Git — 30/11/2026».
+- En ese snapshot inicial se observaban eliminaciones staged de `docs.zip`, del SDD bajo `docs/05-sdd/` y del registro antiguo en `docs/`; no se alteraron.
 - Se localizaron 39 Markdown en `docs/` y se verificó el índice de `README.md`. La estructura vigente es `00-gestion-del-proyecto`, `01-analisis-de-sistema`, `02-arquitectura-software`, `03-diseño-de-software`, `04-modelo-c4`, `05-evaluacion-arquitectonica` y `06-SDD`.
 - En el inventario inicial se comprobaron 349 referencias locales entre los 39 documentos y `README.md`; comprobaciones posteriores dieron 350 y, tras las revisiones documentales, 351 referencias en los 45 Markdown actuales más README, todas con destino existente. La comprobación no valida anclas, renderizado ni exactitud arquitectónica.
 - El SDD vigente existe en `docs/06-SDD/` y se presenta como versión 2.1. Los tres documentos de diseño externo existen y son extensos. Persistencia (01) fue leída íntegramente §§1–15 y cotejada parcialmente con esquemas/migraciones actuales; API e interfaces siguen pendientes de revisión íntegra.

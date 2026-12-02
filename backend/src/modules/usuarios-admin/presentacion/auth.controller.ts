@@ -1,15 +1,21 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { LimiteAutenticacionPort } from '../dominio/limite-autenticacion.port';
-import { Fallo, exito } from '@mentelyx/contratos';
-import { ganchoValidacion, responderFallo, responderOk, type VariablesBase } from '../../../shared/http';
-import { CredencialesInvalidas, RegistroRechazado, type AutenticacionPort } from '../dominio/autenticacion.port';
+import { CONTRASENA_MAX, CONTRASENA_MIN, CondicionEdad, Fallo, NivelEducativo, evaluarContrasena, exito } from '@mentelyx/contratos';
+import { ganchoValidacion, responderFallo, responderOk, validarContrasenaNueva, type VariablesBase } from '../../../shared/http';
+import { CredencialesInvalidas, RegistroRechazado, type AutenticacionPort, type PerfilAcademicoRepositorio } from '../dominio/autenticacion.port';
 
-// API, secciones 2.1 y 4.2. Prototipo de I-0: el tipo de cuenta, el consentimiento y la edad se añaden en I-1.
-const Registro = z.strictObject({
-  nombre: z.string().trim().min(2).max(120),
-  correo: z.email().max(254),
-  contrasena: z.string().min(8).max(128),
-});
+// API, secciones 2.1 y 4.2. V1 (ADR-093): una sola cuenta pública, Estudiante. El registro pide el perfil académico
+// (RF-01, RF-100, ADR-095): nivel educativo y «¿Eres mayor de edad?», sin fecha de nacimiento.
+// Política de contraseñas (ASVS V6.2): longitud, contraseñas comunes, secuencias y datos del propio usuario.
+const Registro = z
+  .strictObject({
+    nombre: z.string().trim().min(2).max(120),
+    correo: z.email().max(254),
+    contrasena: z.string().min(CONTRASENA_MIN).max(CONTRASENA_MAX),
+    nivelEducativo: NivelEducativo,
+    condicionEdad: CondicionEdad,
+  })
+  .superRefine((d, ctx) => validarContrasenaNueva(ctx, 'contrasena', evaluarContrasena(d.contrasena, { correo: d.correo, nombre: d.nombre })));
 const Login = z.strictObject({ correo: z.email().max(254), contrasena: z.string().min(1).max(128) });
 // API 12.3: la sesión incluye nombre y correo para la cabecera y la configuración (sin consultar otra ruta).
 const Sesion = z.strictObject({ usuarioId: z.uuid(), expiraEn: z.iso.datetime(), nombre: z.string(), correo: z.string(), correoVerificado: z.boolean() });
@@ -41,14 +47,17 @@ function copiarCabeceras(origen: Headers, destino: Headers) {
   for (const cookie of origen.getSetCookie()) destino.append('Set-Cookie', cookie);
 }
 
-export function crearRutasAuth(auth: AutenticacionPort, limite: LimiteAutenticacionPort) {
+export function crearRutasAuth(auth: AutenticacionPort, limite: LimiteAutenticacionPort, perfiles: PerfilAcademicoRepositorio, ahora: () => Date = () => new Date()) {
   const app = new OpenAPIHono<{ Variables: VariablesBase }>({ defaultHook: ganchoValidacion });
 
   app.openapi(rutas.registro, async (c) => {
-    const datos = c.req.valid('json');
+    const { nivelEducativo, condicionEdad, ...datos } = c.req.valid('json');
     await limite.consumir(datos.correo, c.req.header('cf-connecting-ip'));
     try {
       const { usuarioId, cabeceras } = await auth.registrar(datos, c.req.raw.headers);
+      // Después de crear la cuenta (Better Auth no comparte transacción). Si fallara, la cuenta queda sin perfil y la
+      // interfaz lo pide en Configuración; el Tutor trata la condición desconocida como la más protegida.
+      await perfiles.guardar(usuarioId, { nivelEducativo, condicionEdad }, ahora());
       const res = responderOk(c, { usuarioId }, 201);
       copiarCabeceras(cabeceras, res.headers);
       res.headers.set('Cache-Control', 'private, no-store');

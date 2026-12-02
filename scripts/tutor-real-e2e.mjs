@@ -31,7 +31,7 @@ const exigir = (r, que) => {
 };
 
 const correo = `tutor-real-${Date.now()}@ejemplo.test`;
-exigir(await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Prueba Tutor Real', correo, contrasena: 'clave-ficticia-real-1' } }), 'registro (Neon)');
+exigir(await api('/auth/registro', { metodo: 'POST', cuerpo: { nombre: 'Prueba Tutor Neon', correo, contrasena: 'clave-sintetica-externa-1', nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } }), 'registro (Neon)');
 const tema = exigir(await api('/espacios', { metodo: 'POST', cuerpo: { titulo: 'Derivadas (prueba real)' } }), 'tema');
 exigir(
   await api(`/espacios/${tema.id}/fuentes`, {

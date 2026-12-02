@@ -144,6 +144,7 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
     fuentesAutorizadas: m2.fuentesAutorizadas,
     leerContenido: m2.leerContenidoFuente,
     preparacionPropia: async (actorId, id) => (await enlace.m3!.resumenPreparaciones(actorId, [id])).length === 1,
+    perfilEstudiante: m1.perfilAcademico,
     recursos: m5.recursosDePlan('M6'),
     presupuesto: { mensualUsd: entorno.PRESUPUESTO_IA_MENSUAL_USD, topeUsd: entorno.PRESUPUESTO_IA_TOPE_USD, policyVersion: 'piloto-2026-11-20' },
     ia: configIa(entorno, infra.ia),

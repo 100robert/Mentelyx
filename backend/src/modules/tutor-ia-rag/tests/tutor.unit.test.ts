@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ajustarAlPresupuesto,
+  bloqueadaPorEdad,
   clasificarConsulta,
   costoUsd,
   empaquetarContexto,
@@ -13,7 +14,7 @@ import {
   type Fragmento,
   type SolicitudIa,
 } from '../dominio/tutor';
-import { construirMensajes, SISTEMA_TUTOR } from '../infraestructura/prompts/tutor-sistema';
+import { construirMensajes, GUIA_NIVEL, SISTEMA_TUTOR } from '../infraestructura/prompts/tutor-sistema';
 import { POLITICA_TECNICA, RUTA_GENERAL, RUTA_TECNICA, RUTA_TECNICA_RESPALDO } from '../infraestructura/rutas-ia';
 import { WorkersAiEmbeddings, WorkersAiProveedor, type BindingIa } from '../infraestructura/workers-ai.adapter';
 
@@ -130,6 +131,34 @@ describe('M6 · instrucciones del sistema y delimitadores (sección 13.2)', () =
     expect(usuario.match(/FUENTE>>>/g)).toHaveLength(1); // solo el cierre legítimo
     expect(usuario.match(/PREGUNTA>>>/g)).toHaveLength(1);
     expect(usuario).toContain('Modo PISTA');
+  });
+
+  it('v3: el nivel educativo declarado adapta el mensaje del sistema, nunca el del estudiante (RF-100)', () => {
+    const s: SolicitudIa = { ruta: RUTA_GENERAL, pregunta: '¿Qué es una fracción?', historial: [], fragmentos: [], maxTokensSalida: 100 };
+    for (const nivel of ['PRIMARIA', 'SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO'] as const) {
+      const m = construirMensajes({ ...s, nivel });
+      expect(m[0]!.content.startsWith(SISTEMA_TUTOR)).toBe(true);
+      expect(m[0]!.content).toContain(GUIA_NIVEL[nivel]);
+      expect(m.at(-1)!.content).not.toContain('Nivel del estudiante');
+    }
+    expect(SISTEMA_TUTOR).toContain('desde Primaria hasta la Universidad');
+    expect(construirMensajes(s)[0]!.content).toBe(SISTEMA_TUTOR);
+  });
+});
+
+describe('M6 · condición de edad y rutas ZDR (R-PRIV-3, MEN-01)', () => {
+  const adulto = { nivelEducativo: 'UNIVERSITARIO', condicionEdad: 'ADULTO' } as const;
+  const menor = { nivelEducativo: 'SECUNDARIA', condicionEdad: 'MENOR' } as const;
+  it.each([
+    [adulto, 'nvidia', false],
+    [adulto, 'workers-ai', false],
+    [menor, 'nvidia', true],
+    [menor, 'workers-ai', false],
+    [menor, 'simulado', false],
+    [null, 'nvidia', true],
+    [null, 'workers-ai', false],
+  ])('perfil %j con proveedor %s → bloqueada %s', (perfil, proveedor, bloqueada) => {
+    expect(bloqueadaPorEdad(perfil, { proveedor })).toBe(bloqueada);
   });
 });
 

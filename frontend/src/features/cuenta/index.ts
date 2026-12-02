@@ -2,4 +2,5 @@
 import './components/cuenta.css';
 export { AjustesApariencia } from './components/ajustes-apariencia';
 export { PerfilCuenta, PreferenciasAprendizaje, SeguridadCuenta, type CuentaVista, type PreferenciasVista, type SesionVista } from './components/ajustes-cuenta';
+export { PerfilAcademicoCuenta } from './components/perfil-academico';
 export { SCRIPT_APARIENCIA } from './apariencia';

@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import { ErrorAplicacion } from '../../../shared/errores';
-import { admiteElemento, PROFUNDIDAD_MAXIMA, type CarpetasRepositorio, type Elemento, type ElementosPort, type ModuloCarpeta, type TipoElemento } from '../dominio/carpetas';
+import { admiteElemento, PROFUNDIDAD_MAXIMA, type Carpeta, type CarpetasRepositorio, type Elemento, type ElementosPort, type ModuloCarpeta, type TipoElemento } from '../dominio/carpetas';
 
 const Nombre = z.string().trim().min(1).max(80);
 export const Modulo = z.enum(['APRENDIZAJE', 'EXAMENES']);
-export const CrearCarpetaRequest = z.strictObject({ modulo: Modulo, nombre: Nombre, padreId: z.uuid().nullable().optional() });
+/** ¿Habrá cálculos numéricos? NUMERICA: pizarra de cálculo; TEXTO (por omisión): pizarra de lectura y explicación. */
+export const TipoPizarraEsquema = z.enum(['NUMERICA', 'TEXTO']);
+export const CrearCarpetaRequest = z.strictObject({ modulo: Modulo, nombre: Nombre, padreId: z.uuid().nullable().optional(), pizarra: TipoPizarraEsquema.optional() });
 export const CambiarCarpetaRequest = z
-  .strictObject({ nombre: Nombre.optional(), padreId: z.uuid().nullable().optional(), estado: z.enum(['ACTIVA', 'ARCHIVADA']).optional() })
-  .refine((c) => c.nombre !== undefined || c.padreId !== undefined || c.estado !== undefined, { message: 'Indica al menos un cambio.' });
+  .strictObject({ nombre: Nombre.optional(), padreId: z.uuid().nullable().optional(), estado: z.enum(['ACTIVA', 'ARCHIVADA']).optional(), pizarra: TipoPizarraEsquema.optional() })
+  .refine((c) => c.nombre !== undefined || c.padreId !== undefined || c.estado !== undefined || c.pizarra !== undefined, { message: 'Indica al menos un cambio.' });
+export const UbicacionRequest = z.object({ tipo: z.enum(['TEMA', 'SESION', 'PREPARACION']), id: z.uuid() });
 export const MoverElementoRequest = z.strictObject({ tipo: z.enum(['TEMA', 'SESION', 'PREPARACION']) });
 
 const noEncontrada = () => new ErrorAplicacion('RECURSO_NO_ENCONTRADO', 'Carpeta no encontrada.');
@@ -34,7 +37,9 @@ export function crearCasosCarpetas(deps: { repo: CarpetasRepositorio; elementos:
         if (padre.modulo !== e.modulo) throw new ErrorAplicacion('ENTRADA_INVALIDA', 'La carpeta superior es de otro módulo.');
         if (padre.profundidad + 1 > PROFUNDIDAD_MAXIMA) throw new ErrorAplicacion('ENTRADA_INVALIDA', `Las carpetas admiten hasta ${PROFUNDIDAD_MAXIMA} niveles.`);
       }
-      return repo.crear(actorId, { modulo: e.modulo, nombre: e.nombre, padreId: e.padreId ?? null }, operationKey, deps.ahora());
+      // Una subcarpeta hereda el tipo de pizarra de su asignatura salvo que se indique otro.
+      const pizarra = e.pizarra ?? (e.padreId ? (await exigir(actorId, e.padreId)).pizarra : 'TEXTO');
+      return repo.crear(actorId, { modulo: e.modulo, nombre: e.nombre, padreId: e.padreId ?? null, pizarra }, operationKey, deps.ahora());
     },
 
     async cambiar(actorId: string, id: string, entrada: unknown) {
@@ -73,6 +78,13 @@ export function crearCasosCarpetas(deps: { repo: CarpetasRepositorio; elementos:
       const r = await recursoPropio(actorId, e.tipo, elementoId);
       await repo.ubicar(actorId, carpetaId, e.tipo, elementoId, deps.ahora());
       return { id: r.id, tipo: e.tipo, titulo: r.titulo, carpetaId, actualizadoEn: r.actualizadoEn };
+    },
+
+    /** Carpeta en que está un elemento propio (o `null` si está en la raíz). La pizarra la usa para saber su tipo. */
+    async ubicacionDe(actorId: string, tipo: TipoElemento, id: string): Promise<Carpeta | null> {
+      const carpetaId = (await repo.ubicacion(actorId, tipo, [id])).get(id);
+      if (!carpetaId) return null;
+      return repo.obtener(actorId, carpetaId).then((c) => (c ? { id: c.id, modulo: c.modulo, nombre: c.nombre, padreId: c.padreId, estado: c.estado, pizarra: c.pizarra, elementos: c.elementos, actualizadaEn: c.actualizadaEn } : null));
     },
 
     /** API pública para M3 (preparaciones en carpetas de Exámenes). */

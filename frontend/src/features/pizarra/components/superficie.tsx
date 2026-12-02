@@ -132,6 +132,43 @@ export function SuperficiePizarra({
 
   /* ------------------------------------------------------------ vista */
   const marcoEscala = useRef(0);
+  const arrastreDerecho = useRef<{ x: number; y: number; movido: boolean } | null>(null);
+  const barraV = useRef<HTMLDivElement>(null);
+  const pulgarV = useRef<HTMLDivElement>(null);
+  const barraH = useRef<HTMLDivElement>(null);
+  const pulgarH = useRef<HTMLDivElement>(null);
+  /** Lo que ocupa la pizarra (contenido, trabajo y lo visible) en el mundo, con margen: el recorrido de las barras. */
+  const extension = () => {
+    const r = superficie.current?.getBoundingClientRect();
+    const ancho = r?.width ?? 800;
+    const alto = r?.height ?? 600;
+    const v = vista.current;
+    const visible: Caja = { x: -v.x / v.escala, y: -v.y / v.escala, w: ancho / v.escala, h: alto / v.escala };
+    const cajas: Caja[] = [...cajasBloques.current.values(), visible];
+    for (const e of pEstable.current.elementos) {
+      const c = cajaEnMundo(e, origenesRef.current, medidas.current);
+      if (c) cajas.push(c);
+    }
+    const u = union(cajas)!;
+    const margen = 160;
+    return { total: { x: u.x - margen, y: u.y - margen, w: u.w + 2 * margen, h: u.h + 2 * margen }, visible, contenido: u };
+  };
+  const actualizarBarras = () => {
+    const { total, visible, contenido } = extension();
+    const pintar = (barra: HTMLDivElement | null, pulgar: HTMLDivElement | null, inicio: number, largo: number, tInicio: number, tLargo: number, cabe: boolean) => {
+      if (!barra || !pulgar) return;
+      const fraccion = Math.min(1, largo / tLargo);
+      // Si todo el contenido ya se ve en ese eje, la barra no hace falta.
+      if (cabe || fraccion >= 0.995) barra.setAttribute('data-oculta', '');
+      else barra.removeAttribute('data-oculta');
+      const pos = Math.min(1 - fraccion, Math.max(0, (inicio - tInicio) / tLargo));
+      pulgar.style.setProperty('--pos', String(pos));
+      pulgar.style.setProperty('--tam', String(fraccion));
+    };
+    const tol = 2;
+    pintar(barraV.current, pulgarV.current, visible.y, visible.h, total.y, total.h, contenido.y >= visible.y - tol && contenido.y + contenido.h <= visible.y + visible.h + tol);
+    pintar(barraH.current, pulgarH.current, visible.x, visible.w, total.x, total.w, contenido.x >= visible.x - tol && contenido.x + contenido.w <= visible.x + visible.w + tol);
+  };
   const aplicarVista = useCallback((v: Vista, animar = false) => {
     vista.current = v;
     const m = mundo.current;
@@ -153,6 +190,7 @@ export function SuperficiePizarra({
       marcoEscala.current = requestAnimationFrame(() => {
         marcoEscala.current = 0;
         pEstable.current.setEscala(Math.round(vista.current.escala * 100) / 100);
+        actualizarBarras();
       });
   }, []);
   const tamano = () => {
@@ -211,6 +249,9 @@ export function SuperficiePizarra({
   useLayoutEffect(() => {
     for (const el of mundo.current?.querySelectorAll<HTMLElement>('.pizarra-texto[data-el]') ?? []) medidas.current.set(el.dataset.el!, { w: el.offsetWidth, h: el.offsetHeight });
   }, [p.elementos, origenes]);
+  useEffect(() => {
+    actualizarBarras();
+  });
   // Espacio reservado debajo de cada bloque para el trabajo anclado a él (como en un cuaderno).
   useLayoutEffect(() => {
     const c = columna.current;
@@ -468,8 +509,10 @@ export function SuperficiePizarra({
     const bloque = bloqueDirecto ?? anclaPara(pm);
     const interactivo = !!(e.target as Element).closest(INTERACTIVO);
     let h: Herramienta = p.soloLectura ? 'seleccion' : p.herramienta;
-    if (e.button === 1 || h === 'mano' || (e.pointerType === 'touch' && lapizVisto.current && h !== 'seleccion')) h = 'mano';
-    if (e.button !== 0 && e.button !== 1 && e.pointerType === 'mouse') return;
+    // Clic central o derecho sostenido: arrastrar mueve la pizarra en cualquier dirección (como en Miro o Figma).
+    if (e.button === 2) arrastreDerecho.current = { x: e.clientX, y: e.clientY, movido: false };
+    if (e.button === 1 || e.button === 2 || h === 'mano' || (e.pointerType === 'touch' && lapizVisto.current && h !== 'seleccion')) h = 'mano';
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2 && e.pointerType === 'mouse') return;
 
     const capturar = () => {
       e.preventDefault();
@@ -564,6 +607,8 @@ export function SuperficiePizarra({
     }
     if (g.tipo === 'pan' || (g.tipo === 'toque' && g.pan)) {
       if (g.tipo === 'toque' && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return;
+      const d = arrastreDerecho.current;
+      if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) d.movido = true;
       tocada.current = true;
       aplicarVista(desplazarVista(g.vista, e.clientX - g.x, e.clientY - g.y));
       return;
@@ -725,6 +770,7 @@ export function SuperficiePizarra({
   const elegidos = p.elementos.filter((e) => p.seleccion.elementos.includes(e.id));
 
   return (
+    <>
     <div
       ref={superficie}
       className="pizarra"
@@ -740,7 +786,11 @@ export function SuperficiePizarra({
       onPointerUp={(e) => terminar(e)}
       onPointerCancel={(e) => terminar(e, true)}
       onContextMenu={(e) => {
-        if (gesto.current && gesto.current.tipo !== 'toque') e.preventDefault();
+        // Tras arrastrar con el clic derecho no se abre el menú; un clic derecho quieto sobre el contenido sí (copiar…).
+        const d = arrastreDerecho.current;
+        arrastreDerecho.current = null;
+        const enFondo = !(e.target as Element).closest('.pizarra-columna, .pizarra-editor');
+        if ((d && d.movido) || enFondo || (gesto.current && gesto.current.tipo !== 'toque' && gesto.current.tipo !== 'pan')) e.preventDefault();
       }}
       onDoubleClick={(e) => {
         if (p.herramienta !== 'seleccion') return;
@@ -817,6 +867,66 @@ export function SuperficiePizarra({
           </div>
         )}
       </div>
+    </div>
+    <BarraDesplazamiento eje="v" barra={barraV} pulgar={pulgarV} extension={extension} vista={vista} aplicar={(v) => { tocada.current = true; aplicarVista(v); }} />
+    <BarraDesplazamiento eje="h" barra={barraH} pulgar={pulgarH} extension={extension} vista={vista} aplicar={(v) => { tocada.current = true; aplicarVista(v); }} />
+    </>
+  );
+}
+
+/**
+ * Barra de desplazamiento de la pizarra (como en Figma): muestra qué parte se ve del total y se arrastra o se pulsa para
+ * moverse. Decorativa para lectores de pantalla: la pizarra ya se desplaza con las flechas del teclado.
+ */
+function BarraDesplazamiento({
+  eje,
+  barra,
+  pulgar,
+  extension,
+  vista,
+  aplicar,
+}: {
+  eje: 'v' | 'h';
+  barra: React.RefObject<HTMLDivElement | null>;
+  pulgar: React.RefObject<HTMLDivElement | null>;
+  extension: () => { total: Caja; visible: Caja; contenido: Caja };
+  vista: React.RefObject<Vista>;
+  aplicar: (v: Vista) => void;
+}) {
+  const arrastre = useRef<{ inicio: number; vista: Vista; total: Caja; pista: number } | null>(null);
+  const coord = (e: React.PointerEvent) => (eje === 'v' ? e.clientY : e.clientX);
+  const mover = (v: Vista, mundo: number): Vista => (eje === 'v' ? { ...v, y: v.y - mundo * v.escala } : { ...v, x: v.x - mundo * v.escala });
+  return (
+    <div
+      ref={barra}
+      className={`pz-barra-desplazamiento pz-barra-${eje}`}
+      aria-hidden="true"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const r = barra.current!.getBoundingClientRect();
+        const pista = eje === 'v' ? r.height : r.width;
+        const { total, visible } = extension();
+        if (e.target === pulgar.current) {
+          pulgar.current!.setPointerCapture(e.pointerId);
+          arrastre.current = { inicio: coord(e), vista: vista.current, total, pista };
+          return;
+        }
+        // Pulsar la pista avanza una pantalla hacia ese lado.
+        const p = pulgar.current!.getBoundingClientRect();
+        const antes = eje === 'v' ? e.clientY < p.top : e.clientX < p.left;
+        aplicar(mover(vista.current, (antes ? -1 : 1) * (eje === 'v' ? visible.h : visible.w) * 0.9));
+      }}
+      onPointerMove={(e) => {
+        const a = arrastre.current;
+        if (!a) return;
+        const largo = eje === 'v' ? a.total.h : a.total.w;
+        aplicar(mover(a.vista, ((coord(e) - a.inicio) / a.pista) * largo));
+      }}
+      onPointerUp={() => (arrastre.current = null)}
+      onPointerCancel={() => (arrastre.current = null)}
+    >
+      <div ref={pulgar} className="pz-pulgar" />
     </div>
   );
 }

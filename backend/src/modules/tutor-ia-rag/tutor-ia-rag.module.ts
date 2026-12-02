@@ -6,7 +6,7 @@ import type { ResolverActor } from '../../shared/sesion';
 import { crearCrearConversacion, crearEliminarConversacion, crearGuardarEstado, crearListarConversaciones, crearObtenerConversacion, crearObtenerEstado, type PreparacionPropiaPort } from './aplicacion/conversaciones.use-cases';
 import { crearIndexarFuente } from './aplicacion/indexar-fuente.use-case';
 import { crearResponderConsulta } from './aplicacion/responder-consulta.use-case';
-import type { EmbeddingsPort, FuentesAutorizadasPort, LeerContenidoPort, LimiteTasaPort, ProveedorIaPort, RecursosPlanPort } from './dominio/tutor';
+import type { EmbeddingsPort, FuentesAutorizadasPort, LeerContenidoPort, LimiteTasaPort, PerfilEstudiantePort, ProveedorIaPort, RecursosPlanPort } from './dominio/tutor';
 import { RedisLimiteTasa, SqlLimiteTasa } from './infraestructura/limite-tasa.adapters';
 import { MongoConversaciones } from './infraestructura/mongo-conversaciones.repository';
 import { PostgresIndiceRag } from './infraestructura/postgres-indice-rag.repository';
@@ -43,6 +43,8 @@ export function crearModuloTutorIaRag(deps: {
   leerContenido: LeerContenidoPort;
   /** M3 (enlace tardío): confirma que una preparación es del actor antes de vincular una sesión. */
   preparacionPropia: PreparacionPropiaPort;
+  /** M1: nivel educativo y condición de edad del estudiante (RF-100, R-PRIV-3). */
+  perfilEstudiante: PerfilEstudiantePort;
   recursos: RecursosPlanPort;
   presupuesto: ConfigPresupuesto;
   ia: ConfigIa;
@@ -91,6 +93,7 @@ export function crearModuloTutorIaRag(deps: {
           uso,
           recursos: deps.recursos,
           proveedor,
+          perfilEstudiante: deps.perfilEstudiante,
           embeddings,
           limiteTasa,
           politica: POLITICA_TECNICA,

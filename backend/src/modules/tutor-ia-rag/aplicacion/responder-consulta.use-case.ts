@@ -5,6 +5,7 @@ import type { Reloj } from '../../../shared/fechas';
 import { AVISO_ESTRUCTURA, extraerEstructura, prefijoBloques } from './estructura-respuesta';
 import {
   ajustarAlPresupuesto,
+  bloqueadaPorEdad,
   clasificarConsulta,
   costoUsd,
   empaquetarContexto,
@@ -21,6 +22,7 @@ import {
   type IndiceRagPort,
   type LimiteTasaPort,
   type MensajeGuardado,
+  type PerfilEstudiantePort,
   type PoliticaTecnica,
   type ProveedorIaPort,
   type RecursoConsulta,
@@ -35,6 +37,8 @@ type Deps = {
   uso: UsoIaPort;
   recursos: RecursosPlanPort;
   proveedor: ProveedorIaPort;
+  /** M1: nivel educativo y condición de edad (orquestación, sección 7, paso 4). */
+  perfilEstudiante: PerfilEstudiantePort;
   /** `null`: sin modelo de embeddings (local/CI) → recuperación solo léxica. */
   embeddings: EmbeddingsPort | null;
   limiteTasa: LimiteTasaPort;
@@ -103,6 +107,17 @@ export const crearResponderConsulta = (deps: Deps) => async (actorId: string, id
   const ahora = deps.ahora();
   const conversacion = await deps.conversaciones.obtener(actorId, cmd.conversacionId, ahora);
   if (!conversacion) throw new ErrorAplicacion('RECURSO_NO_ENCONTRADO', 'Conversación no encontrada.');
+
+  // Condición de edad (R-PRIV-3, MEN-01): un menor, o una cuenta sin perfil, solo usa rutas ZDR. Se decide antes de
+  // consumir la tasa o reservar recursos (MEN-02), con la ruta que el servidor elegiría para esta categoría.
+  const recurso = clasificarConsulta(cmd.pregunta);
+  const perfil = await deps.perfilEstudiante(actorId);
+  if (bloqueadaPorEdad(perfil, deps.proveedor.rutaPara(recurso).ruta)) {
+    throw perfil
+      ? new ErrorAplicacion('FUNCION_NO_DISPONIBLE_PARA_CUENTA', 'El Tutor IA de este entorno todavía no está disponible para cuentas de menores de edad. Tus temas, fuentes y sesiones siguen disponibles.', { motivo: 'MENOR_SIN_RUTA_ZDR' })
+      : new ErrorAplicacion('FUNCION_NO_DISPONIBLE_PARA_CUENTA', 'Completa tu nivel educativo y tu edad en Configuración para usar el Tutor IA.', { motivo: 'PERFIL_INCOMPLETO' });
+  }
+
   const tasa = await deps.limiteTasa.consumir(actorId, ahora);
   if (!tasa.permitido) throw new ErrorAplicacion('LIMITE_TASA', 'Hiciste muchas consultas en poco tiempo. Espera unos segundos.', { reintentarEnSeg: tasa.reintentarEnSeg });
 
@@ -118,7 +133,6 @@ export const crearResponderConsulta = (deps: Deps) => async (actorId: string, id
     }
   }
 
-  const recurso = clasificarConsulta(cmd.pregunta);
   const reserva = await deps.recursos.reservarRecursoPlan({ actorId, recurso, cantidad: 1, operationKey });
   if (reserva.estado === 'SIN_CUOTA') {
     throw new ErrorAplicacion('CUOTA_AGOTADA', 'Agotaste las consultas de esta categoría en tu plan.', { recurso, requeridas: 1, disponibles: reserva.disponibles });
@@ -186,7 +200,8 @@ export const crearResponderConsulta = (deps: Deps) => async (actorId: string, id
 
     // 5. Presupuesto por operación (sección 10.4) y admisión técnica.
     const historial = conversacion.messages.slice(-HISTORIAL_MENSAJES).map((m) => ({ role: m.role, text: redactarDatosPersonales(m.text).slice(0, HISTORIAL_CARACTERES) }));
-    const plan = ajustarAlPresupuesto({ ruta, pregunta, historial, fragmentos, pista: cmd.modo === 'PISTA' }, politica, (s) => deps.proveedor.estimarEntrada(s), estandar);
+    const nivel = perfil ? { nivel: perfil.nivelEducativo } : {};
+    const plan = ajustarAlPresupuesto({ ruta, pregunta, historial, fragmentos, pista: cmd.modo === 'PISTA', ...nivel }, politica, (s) => deps.proveedor.estimarEntrada(s), estandar);
     if (!plan) {
       throw new ErrorAplicacion('PRESUPUESTO_OPERACION_EXCEDIDO', 'La consulta excede el presupuesto por operación: acórtala o selecciona menos fuentes.', { alcance: 'OPERACION' });
     }

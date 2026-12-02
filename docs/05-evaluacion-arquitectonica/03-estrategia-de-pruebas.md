@@ -118,8 +118,8 @@ K6-07 es nuevo y no modifica umbrales aprobados: usa el umbral de lectura de EQ-
 | AUD-03 | Cargos adicionales | Superar la capacidad | Cargo solo con autorización explícita | EQ-41 |
 | RET-01 | Retención | Conversación inactiva 83 y 90 días | Aviso a los 83; inaccesible a los 90 y purga agendada | EQ-42 |
 | RET-02 | Ciclos independientes | Conversación con lienzo guardado; pagos y notas | Lienzo, pagos y notas se conservan | EQ-42 |
-| EDA-01 | Edad | Cumpleaños 18 con reloj simulado | Condición actualizada sin intervención | EQ-43 |
-| EDA-02 | Minimización | Consultar el perfil por API y desde otros módulos | La fecha nunca se expone; solo la condición derivada | EQ-43 |
+| EDA-01 | Edad | Cumpleaños 18 con reloj simulado | Condición actualizada sin intervención | EQ-43 (no aplica en V1: sin fecha de nacimiento, ADR-095) |
+| EDA-02 | Minimización | Consultar el perfil por API y desde otros módulos | La fecha nunca se expone; solo la condición derivada | EQ-43 (verificada el 02/12/2026: `perfil-academico.integration.test.ts`) |
 | GRU-01 | Grupos | No miembro solicita materiales | 100 % denegado | EQ-44 |
 | GRU-02 | Grupos | Expulsar a un miembro | Acceso perdido desde el commit | EQ-44 |
 | COS-04 | Costos | Muestra de operaciones por categoría en el piloto | Costo medido frente a las cotas de la IM, sección 18.1; desviación reportada sin cambiar cuotas | EQ-45 |
