@@ -52,6 +52,28 @@
         "IA_RUTA_TECNICA": "respaldo-general"
       }
     },
+    // Local con el Tutor real por NVIDIA API Catalog y las bases de Docker Compose (sin Neon ni Atlas). Para probar la
+    // pizarra en demos. Secretos AUTH_SECRET y NVIDIA_API_KEY en backend/.dev.vars.local-nvidia (ignorado por Git).
+    // Nemotron 3.5 Lightning: 2,0 s en la medición del 02/12/2026 (Kimi K3.1 Pro: 36–81 s). Web: wrangler dev en 8791.
+    // Uso: `cd backend && npx wrangler dev --env local-nvidia --port 8790 --ip 127.0.0.1`.
+    "local-nvidia": {
+      "name": "mentelyx-api",
+      "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }],
+      "vars": {
+        "ENTORNO": "desarrollo",
+        "DATABASE_URL": "postgres://mentelyx:mentelyx_local@127.0.0.1:55432/mentelyx",
+        "NEON_WS_PROXY": "127.0.0.1:5488",
+        "MONGODB_URL": "mongodb://127.0.0.1:57017",
+        "MONGODB_DB": "mentelyx",
+        "AUTH_URL": "http://localhost:8791",
+        "AUTH_ORIGENES": "http://127.0.0.1:8791,http://localhost:8790,http://127.0.0.1:8790",
+        "PRESUPUESTO_IA_MENSUAL_USD": "5",
+        "PRESUPUESTO_IA_TOPE_USD": "5",
+        "IA_PROVEEDOR": "nvidia",
+        "NVIDIA_MODELO": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "IA_RUTA_TECNICA": "respaldo-general"
+      }
+    },
     // Local con el Tutor real: mismos servicios de Docker Compose, pero Gemma 4 y BGE-M3 por Workers AI. Requiere
     // `wrangler login` (el binding AI siempre se atiende de forma remota y consume la asignación de la cuenta).
     // Uso: `pnpm --filter @mentelyx/backend exec wrangler dev --env local-ia`.
@@ -75,9 +97,12 @@
     },
     // Demostración del Sprint 03 (no producción). DATABASE_URL, MONGODB_URL, AUTH_SECRET y, si se usa Upstash,
     // UPSTASH_REDIS_REST_TOKEN son SECRETOS de Workers. AUTH_URL lo fija el flujo de despliegue con el origen público
-    // del frontend. Sin wsproxy: Neon real por WebSocket.
+    // del frontend. Sin wsproxy: Neon real por WebSocket. Despliegue: `wrangler deploy --env demostracion` (sin --env se
+    // subirían las vars locales de arriba). La API no tiene URL pública: el frontend la llama por service binding (API).
     "demostracion": {
       "name": "mentelyx-api",
+      "workers_dev": false,
+      "preview_urls": false,
       "triggers": { "crons": ["*/5 * * * *"] },
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }],
       // Workers AI: Gemma 4 26B A4B (explicacion.general) y BGE-M3 (embeddings). Solo en este entorno: en local y CI
@@ -86,8 +111,9 @@
       "vars": {
         "ENTORNO": "staging",
         "MONGODB_DB": "mentelyx",
-        "AUTH_URL": "https://mentelyx-web.invalid",
-        "AUTH_ORIGENES": "",
+        // Origen público inicial de la demo: el Worker del frontend en workers.dev (mentelyx-web).
+        "AUTH_URL": "https://mentelyx-web.roberamqui.workers.dev",
+        "AUTH_ORIGENES": "https://mentelyx-web.roberamqui.workers.dev",
         "IA_PROVEEDOR": "workers-ai",
         // DeepSeek V4.1 Flash exige Workers Paid o créditos: «deepseek» solo con autorización del propietario.
         "IA_RUTA_TECNICA": "respaldo-general",

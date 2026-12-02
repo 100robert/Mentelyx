@@ -217,7 +217,7 @@ El fijo publicado para ventas Online es USD 0,20; se mantiene separado del porce
 | `local` (por omisión) | PostgreSQL y MongoDB de Docker Compose | Simulado, rotulado | `backend/.dev.vars` (`AUTH_SECRET`) | Desarrollo y CI |
 | `local-ia` | Docker Compose | Workers AI (Gemma 4 y BGE-M3) | `.dev.vars` + `wrangler login` | Requiere el subdominio workers.dev |
 | `externo` | Neon (*pooled*) y MongoDB Atlas | NVIDIA (ADR-094) | `backend/.dev.vars.externo`, generado desde `backend/.secretos/` | Verificado el 27/11/2026 desde Windows |
-| `demostracion` | Neon y Atlas | NVIDIA o Workers AI | Secretos de Workers | **No desplegado** |
+| `demostracion` | Neon (rama `development`, *pooled*) y Atlas | Workers AI | Secretos de Workers | API desplegada el 02/12/2026; frontend pendiente |
 
 **Despliegue de demostración, separado de producción** (requiere autorización explícita y que el propietario resuelva antes los bloqueos):
 
@@ -242,6 +242,27 @@ El fijo publicado para ventas Online es USD 0,20; se mantiene separado del porce
    - `node scripts/flujos-v1-e2e.mjs <URL>` después de `sembrar-demo.mjs`, solo con cuentas ficticias.
 
 **Riesgo conocido:** el hash de contraseñas (scrypt, unos 83 ms de CPU) supera los 10 ms de Workers Free (PR-INF-01). Hace falta Workers Paid o aceptar el riesgo en la demostración. No se habilitan usuarios reales.
+
+**Estado real del despliegue académico (02/12/2026).** Sustituye a los pasos 1 a 4 anteriores donde difieran:
+
+- **Cuenta:**
+  - Workers Paid activo;
+  - subdominio `roberamqui.workers.dev`;
+  - R2 `mentelyx-archivos` y `mentelyx-web-opennext-cache`;
+  - repositorio conectado con Workers Builds.
+- **API `mentelyx-api`:**
+  - se despliega solo con `wrangler deploy --env demostracion`; sin `--env` subiría las vars locales;
+  - secretos de Workers: `DATABASE_URL` (Neon `development`, *pooled*), `MONGODB_URL` y `AUTH_SECRET`;
+  - `AUTH_URL` y `AUTH_ORIGENES`: `https://mentelyx-web.roberamqui.workers.dev`;
+  - `workers_dev` y `preview_urls` en `false`: la API solo se alcanza por el *service binding* `API` del frontend.
+- **Datos:**
+  - migraciones 0000–0009 aplicadas a la rama `development` de Neon por la conexión directa; `production` no se tocó;
+  - Atlas `mentelyx` preparado con `backend/scripts/preparar-mongo.mjs` (idempotente).
+- **Frontend `mentelyx-web`:**
+  - Workers Builds con raíz `frontend`;
+  - compilación `pnpm exec opennextjs-cloudflare build`, con la variable de compilación `NEXT_PUBLIC_SITIO_URL`;
+  - despliegue `pnpm exec opennextjs-cloudflare deploy`, que además llena la caché incremental en R2. `wrangler deploy` solo no la llena.
+- **Atlas desde Workers:** las IP de salida no son fijas. El acceso de red temporal de Atlas caduca a la semana. La regla permanente la decide el propietario; no se abre `0.0.0.0/0` de forma automática.
 
 ### 9.7. Estrategia de caché: diseño frente a implementación (Sprint 2, 27/11/2026)
 
