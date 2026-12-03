@@ -18,6 +18,7 @@ export const motor: Experiencia = {
   clave: 'motor',
   titulo: 'El motor de combustión de cuatro tiempos',
   disciplina: 'Ingeniería mecánica',
+  niveles: ['SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO'],
   descripcion: 'Gira el cigüeñal, separa las piezas y sigue el ciclo: admisión, compresión, combustión y escape.',
   contexto: 'Estoy estudiando un motor monocilíndrico de cuatro tiempos con un modelo 3D en corte (pistón, biela, cigüeñal, válvulas y bujía).',
   pizarra: 'TEXTO',

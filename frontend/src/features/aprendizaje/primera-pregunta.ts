@@ -4,12 +4,21 @@ const PREVIOS = { nada: 'no sé nada del tema', algo: 'sé algo del tema', basta
 const OBJETIVOS = { entender: 'entenderlo bien', practicar: 'practicar con ejercicios', duda: 'resolver una duda concreta' } as const;
 export type Opciones = { profundidad: keyof typeof PROFUNDIDAD; previos: keyof typeof PREVIOS; objetivo: keyof typeof OBJETIVOS };
 
-/** Primera pregunta al Tutor a partir del tema y de las opciones elegidas (se prellena; la persona decide enviarla). */
+/**
+ * Primera pregunta al Tutor a partir del tema y de las opciones elegidas. Empieza por las palabras de la persona (el título
+ * del primer bloque muestra el tema, no una instrucción) y no repite «explícamelo». Desde Inicio se envía al abrir el tema.
+ */
 export function primeraPregunta(tema: string, o: Opciones) {
-  const cierre = o.objetivo === 'practicar' ? 'Explícame lo esencial y propón ejercicios graduados.' : o.objetivo === 'duda' ? 'Ayúdame a resolver mi duda paso a paso.' : 'Explícamelo paso a paso, con un ejemplo.';
+  const profundidad = PROFUNDIDAD[o.profundidad];
+  const pedido =
+    o.objetivo === 'practicar'
+      ? `explica lo esencial ${profundidad} y propón ejercicios graduados`
+      : o.objetivo === 'duda'
+        ? `ayúdame paso a paso, ${profundidad}`
+        : `explícalo ${profundidad}, paso a paso y con un ejemplo`;
   // Sin puntuación doble: «¿Cómo se calcula…?» no lleva un punto detrás.
   const limpio = tema.trim().replace(/\.+$/, '');
   const frase = /[?!…]$/.test(limpio) ? limpio : `${limpio}.`;
-  return `Quiero ${OBJETIVOS[o.objetivo]}: ${frase} Explícamelo ${PROFUNDIDAD[o.profundidad]}; ${PREVIOS[o.previos]}. ${cierre}`;
+  return `${frase} Quiero ${OBJETIVOS[o.objetivo]}: ${pedido}; ${PREVIOS[o.previos]}.`;
 }
 

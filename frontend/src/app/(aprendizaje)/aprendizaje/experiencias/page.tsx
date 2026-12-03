@@ -1,3 +1,4 @@
+import { NOMBRE_NIVEL } from '@mentelyx/contratos';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -25,6 +26,8 @@ export default async function Experiencias() {
               <span className="experiencia-disciplina">{e.disciplina}</span>
               <span className="experiencia-titulo">{e.titulo}</span>
               <span className="experiencia-texto">{e.descripcion}</span>
+              {/* El catálogo completo queda abierto (ADR-095): el nivel solo orienta. */}
+              <span className="experiencia-texto suave">Para {e.niveles.map((n) => NOMBRE_NIVEL[n]).join(', ')}</span>
             </Link>
           </li>
         ))}

@@ -1,0 +1,60 @@
+{
+  "base": "https://mentelyx-web.roberamqui.workers.dev",
+  "fecha": "2026-12-03T14:55:43.926Z",
+  "resultados": [
+    {
+      "paso": "Registro de cuenta adulta (evaluaciones)",
+      "resultado": "OK",
+      "ms": 2333,
+      "detalle": "201"
+    },
+    {
+      "paso": "Carpetas de Exámenes consultadas",
+      "resultado": "OK",
+      "ms": 2764,
+      "detalle": "0 carpeta(s)"
+    },
+    {
+      "paso": "Preparación creada con plan (201)",
+      "resultado": "OK",
+      "ms": 3719,
+      "detalle": "4 actividades"
+    },
+    {
+      "paso": "Banco de preguntas validado y sin soluciones",
+      "resultado": "OK",
+      "ms": 5397,
+      "detalle": "agregadas 3"
+    },
+    {
+      "paso": "Práctica: corrección inmediata",
+      "resultado": "OK",
+      "ms": 3783,
+      "detalle": "{\"estado\":\"correcta\",\"puntaje\":1,\"criterio\":\"Comparación num"
+    },
+    {
+      "paso": "Simulacro: respuestas ocultas y calificación oficial en el servidor",
+      "resultado": "OK",
+      "ms": 7889,
+      "detalle": "puntaje 2/3"
+    },
+    {
+      "paso": "Resultados y seguimiento de la preparación",
+      "resultado": "OK",
+      "ms": 2605,
+      "detalle": "resultados 200, seguimiento 200"
+    },
+    {
+      "paso": "Aislamiento: otra cuenta no ve la preparación ni el intento",
+      "resultado": "OK",
+      "ms": 5416,
+      "detalle": "preparación 404, intento 404"
+    },
+    {
+      "paso": "Cierre de sesión",
+      "resultado": "OK",
+      "ms": 1484,
+      "detalle": "logout 200, después 401"
+    }
+  ]
+}

@@ -468,6 +468,12 @@ En los tres orígenes se comprobó también:
   - web: `d5af5027-b548-4f00-9a8e-13ca89162dbf` (*Deployments → Rollback*).
 - **Verificación posterior:** `flujos-despliegue-e2e.mjs` contra el apex y contra workers.dev.
 
+**Ejecución (03/12/2026).** Integrada en `ee77026..510785c` y desplegada por Workers Builds: API `d109a0f5-94e9-4c96-8a2d-d766791f1d3a` y web `82cece46-043b-4a3f-9d35-4cceab9f3845`.
+- E2E con IA: 21/21 en el apex y en workers.dev. E2E de evaluaciones: 9/9 en ambos.
+- `www` y `http://` redirigen con 301 al apex; la API sigue privada (404 en su workers.dev).
+- Detalle en el [registro de continuidad, sección 36](../00-gestion-del-proyecto/sprint-02/avance-cierre-arquitectonico-sprint-02.md).
+- Los cambios de experiencia de usuario se integran después, en un commit aparte.
+
 ### 9.11. Cloudflare Queues y Resend: pasos externos (ADR-008, ADR-096, 02/12/2026)
 
 Los recursos y valores no secretos se fijan aquí. Los bindings y secretos se agregan **junto con el código** que los usa, por dos motivos:

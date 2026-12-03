@@ -1,3 +1,4 @@
+import type { PerfilAcademico } from '@mentelyx/contratos';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { InicioPersonal } from '@/features/inicio';
@@ -10,6 +11,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function Inicio() {
   if (!(await sesionActual())) redirect('/auth/ingresar?siguiente=/inicio');
-  const [temas, sesiones] = await Promise.all([apiServidor<Tema[]>('/espacios'), apiServidor<Sesion[]>('/tutor-ia/conversaciones')]);
-  return <InicioPersonal temas={temas.datos ?? []} sesiones={sesiones.datos ?? []} />;
+  const [temas, sesiones, perfil] = await Promise.all([
+    apiServidor<Tema[]>('/espacios'),
+    apiServidor<Sesion[]>('/tutor-ia/conversaciones'),
+    // El nivel educativo decide qué ejemplos se recomiendan en Inicio (sin perfil se recomiendan todos).
+    apiServidor<PerfilAcademico | null>('/usuarios/me/perfil-academico'),
+  ]);
+  return <InicioPersonal temas={temas.datos ?? []} sesiones={sesiones.datos ?? []} nivel={perfil.datos?.nivelEducativo ?? null} />;
 }

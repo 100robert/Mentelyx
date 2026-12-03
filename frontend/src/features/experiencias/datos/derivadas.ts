@@ -26,6 +26,7 @@ export const derivadas: Experiencia = {
   clave: 'derivadas',
   titulo: 'La derivada de una función cuadrática',
   disciplina: 'Matemáticas',
+  niveles: ['PREUNIVERSITARIO', 'UNIVERSITARIO'],
   descripcion: 'Mueve los coeficientes y el punto de tangencia: la pendiente de la tangente es la derivada en ese punto.',
   contexto: 'Estoy estudiando la derivada de una función cuadrática f(x) = ax² + bx + c con una pizarra que muestra la recta tangente en un punto.',
   pizarra: 'NUMERICA',

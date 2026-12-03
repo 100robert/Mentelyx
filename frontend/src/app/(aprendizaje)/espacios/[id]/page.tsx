@@ -52,7 +52,8 @@ export default async function TemaPagina({ params, searchParams }: { params: Pro
         espacioId: e.id,
         ...(actual ? { conversacionId: actual.id, expiraEn: actual.expiraEn } : {}),
         disponibles: (derechos.datos?.recursos ?? []).filter((r) => r.recurso === 'CONSULTA_GENERAL' || r.recurso === 'CONSULTA_TECNICA').map((r) => ({ recurso: r.recurso, cantidad: r.disponibles })),
-        ...(pregunta ? { preguntaInicial: pregunta } : {}),
+        // Desde Inicio (`?nueva=1&pregunta=`), la primera pregunta se envía sola: la pizarra empieza a explicar sin otro clic.
+        ...(pregunta ? { preguntaInicial: pregunta, enviarAlAbrir: sp.nueva === '1' } : {}),
       }}
       sesiones={{ lista: delTema.map((c) => ({ id: c.id, titulo: c.titulo, actualizadaEn: c.actualizadaEn })), ...(actual ? { actual: actual.id } : {}), nueva: `/espacios/${e.id}?nueva=1` }}
       fuentes={e.listaFuentes}

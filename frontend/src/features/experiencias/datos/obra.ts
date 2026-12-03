@@ -18,6 +18,7 @@ export const obra: Experiencia = {
   clave: 'obra',
   titulo: 'Leer una obra: La gran ola de Hokusai',
   disciplina: 'Arte',
+  niveles: ['PRIMARIA', 'SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO'],
   descripcion: 'Amplía la estampa, recorre sus regiones y descubre cómo la composición hace pequeño al monte Fuji.',
   contexto: 'Estoy analizando la estampa «Bajo la ola en alta mar frente a Kanagawa» (La gran ola) de Katsushika Hokusai, c. 1830–1832.',
   pizarra: 'TEXTO',

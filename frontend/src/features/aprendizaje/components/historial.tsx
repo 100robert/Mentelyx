@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useId, useMemo, useState } from 'reac
 import { Dialogo, MenuAcciones, type Carpeta, type Elemento, type TipoPizarra } from '@/features/carpetas';
 import { crearCarpeta, listarCarpetas, listarElementos, moverElemento, ServicioNoDisponible } from '@/features/carpetas';
 import { Icono } from '@/components/ui/iconos';
+import { tituloDePregunta } from '@/features/bloques';
 import { mensajeDeError } from '@/lib/api-cliente';
 import { EmpezarTema } from './empezar-tema';
 import type { Sesion, Tema } from '../tipos';
@@ -79,7 +80,7 @@ export function HistorialConversaciones({ temas, sesiones }: { temas: Tema[]; se
   const menuMover = (c: Conversacion) =>
     estado.carpetas.length > 0 ? (
       <MenuAcciones
-        etiqueta={`Opciones de «${c.titulo}»`}
+        etiqueta={`Opciones de «${tituloDePregunta(c.titulo)}»`}
         acciones={estado.carpetas
           .filter((f) => f.id !== abierta?.id)
           .map((f) => ({ texto: `Mover a ${f.nombre}`, icono: 'carpeta' as const, alElegir: () => void mover(c, f) }))}
@@ -186,7 +187,7 @@ export function HistorialConversaciones({ temas, sesiones }: { temas: Tema[]; se
                 <Link href={c.href} className="conversacion-enlace">
                   <Icono nombre="conversaciones" tamano={20} />
                   <span className="conversacion-texto">
-                    <span className="conversacion-titulo">{c.titulo}</span>
+                    <span className="conversacion-titulo">{tituloDePregunta(c.titulo)}</span>
                     <span className="conversacion-meta">
                       {c.fecha ? fecha(c.fecha) : 'Sin preguntas todavía'}
                       {c.tipo === 'TEMA' && c.sesiones > 1 ? ` · ${c.sesiones} sesiones` : ''}

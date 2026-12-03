@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { EmpezarTema, type Sesion, type Tema } from '@/features/aprendizaje';
 import { Preparaciones } from '@/features/examenes';
-import { EXPERIENCIAS_DISPONIBLES } from '@/features/experiencias';
+import { NOMBRE_NIVEL, type NivelEducativo } from '@mentelyx/contratos';
+import { recomendadasPara } from '@/features/experiencias';
 import { Icono } from '@/components/ui/iconos';
+import { tituloDePregunta } from '@/features/bloques';
 import { MiniaturaPizarra, type Miniatura } from './miniaturas';
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', timeZone: 'America/Lima' });
@@ -44,10 +46,13 @@ const GALERIA: Array<{ id: string; titulo: string; texto: string; items: Array<{
  * prepararse para un examen siempre a la vista, las pizarras recientes como tarjetas que se abren con un clic (sin
  * botones extra) y una galería para explorar ejercicios resueltos, diseños 3D e ilustraciones.
  */
-export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: Sesion[] }) {
+export function InicioPersonal({ temas, sesiones, nivel = null }: { temas: Tema[]; sesiones: Sesion[]; nivel?: NivelEducativo | null }) {
   const temaDe = (id: string | null) => temas.find((t) => t.id === id);
   const recientes = [...sesiones].sort((a, b) => b.actualizadaEn.localeCompare(a.actualizadaEn)).slice(0, 8);
-  const resumen = (clave: string) => EXPERIENCIAS_DISPONIBLES.find((e) => e.clave === clave);
+  // Solo los ejemplos recomendados para el nivel de la cuenta; los grupos que quedan vacíos no se muestran.
+  const recomendadas = recomendadasPara(nivel);
+  const resumen = (clave: string) => recomendadas.find((e) => e.clave === clave);
+  const galeria = GALERIA.map((g) => ({ ...g, items: g.items.filter((i) => resumen(i.clave)) })).filter((g) => g.items.length > 0);
 
   return (
     <div className="pagina pagina-inicio inicio-lienzos">
@@ -56,6 +61,7 @@ export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: S
         <Suspense>
           <EmpezarTema
             className="empezar-hero"
+            nivel={nivel}
             titulo="¿Qué quieres aprender hoy?"
             placeholder="Escribe un tema, una duda o un ejercicio: por ejemplo, cómo funcionan los agujeros negros"
             extra={
@@ -88,7 +94,7 @@ export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: S
                     <MiniaturaPizarra tipo="pizarra-letras" />
                     <span className="lienzo-tarjeta-texto">
                       {k === 0 && <span className="lienzo-etiqueta">Continúa donde lo dejaste</span>}
-                      <span className="lienzo-titulo">{s.titulo}</span>
+                      <span className="lienzo-titulo">{tituloDePregunta(s.titulo)}</span>
                       <span className="lienzo-meta">
                         {tema ? `${tema.titulo} · ` : ''}
                         {fecha(s.actualizadaEn)}
@@ -102,14 +108,19 @@ export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: S
         </section>
       )}
 
-      <section className="inicio-seccion" aria-labelledby="titulo-explorar">
+      {galeria.length > 0 && (
+      <section className="inicio-seccion" aria-labelledby="titulo-explorar" aria-describedby="nota-explorar">
         <div className="inicio-seccion-cabecera">
           <h2 id="titulo-explorar">Explora y aprende</h2>
           <Link href="/aprendizaje/experiencias" className="enlace-accion">
             Ver todo
           </Link>
         </div>
-        {GALERIA.map((g) => (
+        {/* Distingue este contenido de lo tuyo: son ejemplos preparados por Mentelyx, elegidos para tu nivel. */}
+        <p id="nota-explorar" className="suave inicio-seccion-nota">
+          Ejemplos preparados por Mentelyx{nivel ? ` para ${NOMBRE_NIVEL[nivel]}` : ''}. Tus pizarras y temas son privados y aparecen arriba.
+        </p>
+        {galeria.map((g) => (
           <div key={g.id} className="galeria-grupo" role="group" aria-labelledby={`galeria-${g.id}`}>
             <div className="galeria-grupo-cabecera">
               <h3 id={`galeria-${g.id}`}>{g.titulo}</h3>
@@ -136,6 +147,7 @@ export function InicioPersonal({ temas, sesiones }: { temas: Tema[]; sesiones: S
           </div>
         ))}
       </section>
+      )}
 
       <section className="inicio-seccion" aria-labelledby="titulo-examenes">
         <div className="inicio-seccion-cabecera">

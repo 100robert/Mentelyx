@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BloqueVista, deRespuesta, interaccionInicial, NOMBRE_TIPO, type Accion, type Bloque, type EstadoEspacio } from '@/features/bloques';
+import { BloqueVista, deRespuesta, interaccionInicial, NOMBRE_TIPO, tituloDePregunta, type Accion, type Bloque, type EstadoEspacio } from '@/features/bloques';
 import { FormularioFuente, SelectorFuente } from '@/features/espacios';
 import {
   accionesPara,
@@ -107,6 +107,8 @@ export function EspacioEstudio(props: {
     /** Consultas que quedan este mes, por tipo (generales y técnicas). */
     disponibles?: { recurso: string; cantidad: number } | Array<{ recurso: string; cantidad: number }>;
     preguntaInicial?: string;
+    /** Envía `preguntaInicial` al abrir (conversación nueva desde Inicio). Sin esta marca, la pregunta solo se precarga. */
+    enviarAlAbrir?: boolean;
     examen?: { preparacionId: string; temaId: string };
   };
   sesiones?: { lista: SesionTema[]; actual?: string; nueva: string };
@@ -359,6 +361,33 @@ export function EspacioEstudio(props: {
     }
   }
 
+  // Conversación nueva desde Inicio: la primera pregunta se envía al abrir, una sola vez (el ref resiste el doble efecto
+  // de StrictMode), y se retira de la URL para que recargar no la repita. Si falla, queda en el campo con su aviso.
+  const autoEnviada = useRef(false);
+  const [esperaInicial, setEsperaInicial] = useState(!!props.tutor.enviarAlAbrir && conTutor);
+  useEffect(() => {
+    if (autoEnviada.current || !props.tutor.enviarAlAbrir || !props.tutor.preguntaInicial || !conTutor) return;
+    autoEnviada.current = true;
+    const q = new URLSearchParams(window.location.search);
+    q.delete('pregunta');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
+    // Una sola vez por tema: volver atrás, recargar o abrir un enlace guardado con `?pregunta=` no repite la consulta.
+    const marca = `mentelyx:primera-consulta:${props.tutor.espacioId ?? ''}`;
+    try {
+      if (sessionStorage.getItem(marca)) {
+        setEsperaInicial(false);
+        return;
+      }
+      sessionStorage.setItem(marca, '1');
+    } catch {
+      // Sin almacenamiento de sesión (modo restringido): se envía igual; el recorte de la URL evita la mayoría de repeticiones.
+    }
+    void enviar();
+    // Sin dependencias a propósito: un único envío al montar, con la pregunta inicial.
+  }, []);
+  // Pizarra vacía mientras llega la primera explicación: se muestra la espera en lugar de la bienvenida (sin parpadeo).
+  const preparando = bloques.length === 0 && !error && !cancelada && (enviando !== null || esperaInicial);
+
   const prepararPregunta = useCallback((texto: string) => {
     setPregunta(texto.slice(0, MAX_PREGUNTA));
     requestAnimationFrame(() => {
@@ -433,7 +462,12 @@ export function EspacioEstudio(props: {
   /* ------------------------------------------------ vista: bloques */
   const interaccion = (b: Bloque) => estado.interaccion[b.id] ?? interaccionInicial(b);
   const contenido =
-    bloques.length === 0 ? (
+    preparando ? (
+      <div className="pz-vacio" role="status">
+        <h2>Preparando tu explicación…</h2>
+        <p>El Tutor está escribiendo en la pizarra. Suele tardar unos segundos; puedes cancelar desde la barra de abajo.</p>
+      </div>
+    ) : bloques.length === 0 ? (
       <div className="pz-vacio">
         {props.vacio ?? (
           <>
@@ -728,7 +762,7 @@ export function EspacioEstudio(props: {
             {sesiones.map((s) => (
               <li key={s.id}>
                 <Link href={`?sesion=${s.id}`} aria-current={s.id === conversacionId ? 'page' : undefined} onClick={() => setPanel(null)}>
-                  <span>{s.titulo}</span>
+                  <span>{tituloDePregunta(s.titulo)}</span>
                   <span className="suave">{fecha(s.actualizadaEn)}</span>
                 </Link>
               </li>

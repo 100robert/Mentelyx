@@ -10,6 +10,7 @@ export const documento: Experiencia = {
   clave: 'documento',
   titulo: 'Estudiar con un documento',
   disciplina: 'Matemáticas',
+  niveles: ['PREUNIVERSITARIO', 'UNIVERSITARIO'],
   descripcion: 'Navega un PDF por páginas, busca, selecciona y resalta; las referencias te llevan a la página exacta.',
   contexto: 'Estoy leyendo unos apuntes de derivadas en PDF (definición, derivada de una cuadrática y ejercicios resueltos).',
   pizarra: 'NUMERICA',

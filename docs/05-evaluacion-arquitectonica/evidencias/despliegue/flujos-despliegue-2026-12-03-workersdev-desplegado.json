@@ -1,0 +1,150 @@
+{
+  "base": "https://mentelyx-web.roberamqui.workers.dev",
+  "fecha": "2026-12-03T14:53:51.340Z",
+  "opciones": {
+    "sinIa": false,
+    "limiteTasa": false
+  },
+  "resumen": {
+    "aprobados": 21,
+    "fallidos": 0,
+    "omitidos": 1,
+    "msMediana": 1019,
+    "msP90": 2064,
+    "msMaximo": 20537
+  },
+  "resultados": [
+    {
+      "paso": "Salud de la API a través del frontend (service binding)",
+      "resultado": "OK",
+      "ms": 570,
+      "detalle": "200 · 7 módulos"
+    },
+    {
+      "paso": "Registro de cuenta adulta con perfil académico",
+      "resultado": "OK",
+      "ms": 1904,
+      "detalle": "201"
+    },
+    {
+      "paso": "Perfil académico persistido (GET)",
+      "resultado": "OK",
+      "ms": 1196,
+      "detalle": "SECUNDARIA · ADULTO · fuente DECLARACION"
+    },
+    {
+      "paso": "Validación de entrada: nivel inexistente → 400",
+      "resultado": "OK",
+      "ms": 314,
+      "detalle": "400 ENTRADA_INVALIDA"
+    },
+    {
+      "paso": "Cierre de sesión y sesión revocada",
+      "resultado": "OK",
+      "ms": 1812,
+      "detalle": "logout 200 · sesión 401"
+    },
+    {
+      "paso": "Inicio de sesión con contraseña incorrecta → 401",
+      "resultado": "OK",
+      "ms": 1133,
+      "detalle": "401"
+    },
+    {
+      "paso": "Inicio de sesión y cookies protegidas",
+      "resultado": "OK",
+      "ms": 2064,
+      "detalle": "200 · __Host-mentelyx.csrf, __Secure-mentelyx.session_token · HttpOnly Secure SameSite=Lax"
+    },
+    {
+      "paso": "CSRF: mutación sin token → 403",
+      "resultado": "OK",
+      "ms": 157,
+      "detalle": "403"
+    },
+    {
+      "paso": "Origen ajeno: mutación → 403",
+      "resultado": "OK",
+      "ms": 337,
+      "detalle": "403"
+    },
+    {
+      "paso": "Conversación del Tutor creada",
+      "resultado": "OK",
+      "ms": 1134,
+      "detalle": "201"
+    },
+    {
+      "paso": "Tutor IA · consulta general",
+      "resultado": "OK",
+      "ms": 20537,
+      "detalle": "workers-ai · @cf/google/gemma-4-26b-a4b-it · 1426 caracteres · quedan 59 · reintento idempotente"
+    },
+    {
+      "paso": "Persistencia de la conversación (MongoDB) y listado",
+      "resultado": "OK",
+      "ms": 1930,
+      "detalle": "2 mensajes · listada"
+    },
+    {
+      "paso": "Respuesta privada sin caché compartida",
+      "resultado": "OK",
+      "ms": 899,
+      "detalle": "private, no-store"
+    },
+    {
+      "paso": "Cuenta menor: registro con perfil MENOR",
+      "resultado": "OK",
+      "ms": 1856,
+      "detalle": "201"
+    },
+    {
+      "paso": "Cuenta menor: Tutor solo por proveedor sin retención (ZDR)",
+      "resultado": "OK",
+      "ms": 14171,
+      "detalle": "200 · workers-ai"
+    },
+    {
+      "paso": "Autorización por recurso: otra cuenta no ve la conversación",
+      "resultado": "OK",
+      "ms": 1019,
+      "detalle": "404"
+    },
+    {
+      "paso": "Página protegida sin sesión · /aprendizaje",
+      "resultado": "OK",
+      "ms": 147,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /examenes",
+      "resultado": "OK",
+      "ms": 458,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /tutor",
+      "resultado": "OK",
+      "ms": 146,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /configuracion",
+      "resultado": "OK",
+      "ms": 171,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "API privada sin sesión → 401",
+      "resultado": "OK",
+      "ms": 189,
+      "detalle": "401 NO_AUTENTICADO"
+    },
+    {
+      "paso": "Límite de intentos de inicio de sesión",
+      "resultado": "OMITIDO",
+      "ms": 0,
+      "detalle": "usar --limite-tasa"
+    }
+  ]
+}

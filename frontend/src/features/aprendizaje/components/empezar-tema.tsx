@@ -1,5 +1,6 @@
 'use client';
 
+import type { NivelEducativo } from '@mentelyx/contratos';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icono } from '@/components/ui/iconos';
@@ -8,9 +9,16 @@ import { apiCliente, mensajeDeError } from '@/lib/api-cliente';
 import { primeraPregunta, type Opciones } from '../primera-pregunta';
 
 const EJEMPLOS = ['Agujeros negros', 'Derivadas desde cero', 'El motor de combustión', 'La Revolución francesa'];
+/** Ejemplos acordes al nivel educativo: no se sugiere cálculo en Primaria ni temas escolares en la universidad. */
+const EJEMPLOS_POR_NIVEL: Readonly<Record<NivelEducativo, readonly string[]>> = {
+  PRIMARIA: ['Las fracciones', 'El ciclo del agua', 'Los planetas del sistema solar', 'Los animales vertebrados'],
+  SECUNDARIA: ['Ecuaciones de primer grado', 'La fotosíntesis', 'Las leyes de Newton', 'La Revolución francesa'],
+  PREUNIVERSITARIO: ['Derivadas desde cero', 'Estequiometría', 'Movimiento rectilíneo uniformemente variado', 'Sucesiones y series'],
+  UNIVERSITARIO: ['Integrales por partes', 'Matrices y determinantes', 'Agujeros negros', 'El motor de combustión'],
+};
 /**
  * Empezar a aprender con lenguaje natural: una sola línea, sin formularios previos. Crea un tema (un espacio de M2,
- * `POST /espacios`) con lo que la persona escribió y abre su espacio con la consulta al Tutor lista para usarse.
+ * `POST /espacios`) con lo que la persona escribió y abre su espacio, donde la primera consulta al Tutor se envía sola.
  * Con `?empezar=1` (intención «aprendizaje» desde la landing) el campo recibe el foco.
  */
 export function EmpezarTema({
@@ -21,7 +29,10 @@ export function EmpezarTema({
   ejemplos = true,
   extra,
   className,
+  nivel = null,
 }: {
+  /** Nivel educativo de la cuenta: elige los ejemplos sugeridos. Sin perfil, ejemplos generales. */
+  nivel?: NivelEducativo | null;
   titulo?: string;
   compacto?: boolean;
   /** La conversación nace dentro de esta carpeta (asignatura) y su pizarra toma el tipo de la carpeta. */
@@ -54,7 +65,7 @@ export function EmpezarTema({
     try {
       const espacio = await apiCliente<{ id: string }>('/espacios', { metodo: 'POST', cuerpo: { titulo: tema.slice(0, 200) } });
       if (carpetaId) await apiCliente(`/carpetas/${encodeURIComponent(carpetaId)}/elementos/${encodeURIComponent(espacio.id)}`, { metodo: 'PUT', cuerpo: { tipo: 'TEMA' } });
-      // El tema abre una sesión nueva con la primera pregunta preparada en el Tutor (sin enviarla: la persona la revisa).
+      // El tema abre una sesión nueva y la primera pregunta se envía sola al Tutor (sin un segundo clic en la pizarra).
       router.push(`/espacios/${espacio.id}?nueva=1&pregunta=${encodeURIComponent(primeraPregunta(tema, opciones).slice(0, 600))}`);
       router.refresh();
     } catch (e) {
@@ -127,12 +138,12 @@ export function EmpezarTema({
               </fieldset>
             ))}
           </div>
-          <p className="suave">Con esto se prepara tu primera pregunta al Tutor; podrás cambiarla antes de enviarla.</p>
+          <p className="suave">Con esto se prepara tu primera pregunta al Tutor, que se envía al abrir el tema; después puedes pedir otra explicación.</p>
         </details>
       )}
       {!compacto && ejemplos && (
         <div className="empezar-ejemplos" role="group" aria-label="Ejemplos para empezar">
-          {EJEMPLOS.map((e) => (
+          {(nivel ? EJEMPLOS_POR_NIVEL[nivel] : EJEMPLOS).map((e) => (
             <button key={e} type="button" className="ejemplo" onClick={() => {
               setTexto(e);
               campo.current?.focus();

@@ -22,6 +22,6 @@ export {
   type Resultado,
 } from './acciones';
 export { MODELOS } from './catalogo';
-export { bloqueDeRespuesta, bloquesDeMensajes, deRespuesta, idDeMensaje, type MensajeTutor, type RespuestaTutorVista } from './tutor';
+export { bloqueDeRespuesta, bloquesDeMensajes, deRespuesta, idDeMensaje, tituloDePregunta, type MensajeTutor, type RespuestaTutorVista } from './tutor';
 export { BloqueVista, RENDERIZADORES } from './components/registro';
 export { FormulaSegura } from './components/formula-segura';

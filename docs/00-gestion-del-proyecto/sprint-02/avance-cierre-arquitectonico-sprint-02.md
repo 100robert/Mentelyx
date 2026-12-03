@@ -1737,7 +1737,7 @@ En el navegador (API `local-nvidia` en 8790 y `next dev` en 8791):
 - **Token de Workers Builds:** no se pudo leer con OAuth (403); queda la verificación en el panel.
 - No se publicó nada. Secuencia propuesta: infraestructura, sección 9.10.
 
-## 33. Inicio por nivel, envío automático de la primera pregunta y barra lateral (02/12/2026, Claude Code; cambios locales, fuera de la integración del dominio)
+## 33. Inicio por nivel, envío automático de la primera pregunta y barra lateral (02/12/2026, Claude Code; integrado en `main` el 03/12/2026 en un commit propio, después del dominio)
 
 Ajustes pedidos por el propietario. Ninguno cambia contratos de la API, Neon ni el alcance de ADR-093. No se publicó nada.
 
@@ -1763,7 +1763,7 @@ Ajustes pedidos por el propietario. Ninguno cambia contratos de la API, Neon ni 
     - respuesta renderizada con fracciones en KaTeX;
     - título limpio;
     - sin reenvío al reabrir el enlace (11 consultas antes y después en el registro de la API).
-- **Pendiente.** Gitleaks y regresión antes de integrar en `main`, con autorización del propietario.
+- **Integración.** Autorizada por el propietario el 03/12/2026; regresión y Gitleaks en la sección 35, despliegue y E2E en la sección 36.
 
 ## 34. Dominio raíz vinculado: comprobaciones sin desplegar (03/12/2026, Claude Code)
 
@@ -1835,3 +1835,52 @@ El propietario informó que `https://mentelyx.org.pe` carga, pero no permite reg
   - Del propietario: `NEXT_PUBLIC_SITIO_URL = https://mentelyx.org.pe` en Workers Builds antes del push, la redirección `www` → apex y *Always Use HTTPS*.
   - Autorización del push a `main`.
   - Después del despliegue: `node scripts/flujos-despliegue-e2e.mjs` contra el apex y contra workers.dev.
+
+## 36. Dominio propio en producción de la demostración: despliegue y E2E (03/12/2026, Claude Code)
+
+El propietario autorizó el push a `main` y completó la configuración externa:
+
+- `NEXT_PUBLIC_SITIO_URL = https://mentelyx.org.pe` en Workers Builds, con `NODE_VERSION` 24;
+- *Always Use HTTPS*;
+- la regla de redirección `www` → apex.
+
+- **Integración del dominio.** `ee77026..510785c`: `3e33a56` (flujos E2E, siembra segura, guion) y `510785c` (dominio).
+  - Gitleaks sobre los dos commits: sin hallazgos.
+  - Workers Builds desplegó los dos Workers en unos 60 s, lo que confirma la inferencia de la sección 35.
+
+  | Worker | Versión desplegada | Versión para revertir |
+  |---|---|---|
+  | `mentelyx-api` (`demostracion`) | `d109a0f5-94e9-4c96-8a2d-d766791f1d3a` | `d40b7dac-2bb2-4cac-8df5-c8c95c4afda6` |
+  | `mentelyx-web` | `82cece46-043b-4a3f-9d35-4cceab9f3845` | `d5af5027-b548-4f00-9a8e-13ca89162dbf` |
+
+- **Configuración comprobada en la versión activa de la API:**
+  - `AUTH_URL = https://mentelyx.org.pe`;
+  - `AUTH_ORIGENES` con el dominio y workers.dev;
+  - *bindings*: solo `ai`, `r2_bucket`, variables y secretos;
+  - 0 colas, sin Upstash, Resend ni Culqi.
+- **Comprobaciones HTTP:**
+  - `http://` → 301 a `https://`;
+  - `www` → 301 al apex, conservando la ruta y la consulta;
+  - el apex y workers.dev del frontend responden 200;
+  - `mentelyx-api.roberamqui.workers.dev` responde 404: la API sigue privada;
+  - el enlace canónico y el sitemap ya apuntan a `https://mentelyx.org.pe`.
+- **E2E con IA** (`scripts/flujos-despliegue-e2e.mjs`): 21 aprobados, 0 fallidos y 1 omitido (límite de intentos, opcional), tanto en el apex como en workers.dev. El recorrido cubre:
+  - registro, perfil académico, cierre de sesión y sesión revocada;
+  - contraseña incorrecta (401);
+  - inicio de sesión con `__Host-mentelyx.csrf` y `__Secure-mentelyx.session_token` (HttpOnly, Secure, SameSite=Lax);
+  - CSRF sin token (403) y origen ajeno (403);
+  - Tutor IA (Workers AI, `@cf/google/gemma-4-26b-a4b-it`) con reintento idempotente;
+  - persistencia en MongoDB, `Cache-Control: private, no-store`;
+  - cuenta menor solo por proveedor sin retención;
+  - autorización por recurso (404), páginas protegidas (307) y API sin sesión (401).
+  - Evidencias: `flujos-despliegue-2026-12-03-{apex,workersdev}-desplegado.json`.
+- **E2E de evaluaciones** (nuevo `scripts/flujos-evaluaciones-e2e.mjs`): 9/9 en el apex y 9/9 en workers.dev. Cubre:
+  - preparación con plan, banco validado sin soluciones expuestas;
+  - práctica con corrección inmediata;
+  - simulacro con calificación oficial única en el servidor (2/3);
+  - resultados y seguimiento;
+  - aislamiento entre cuentas (404) y cierre de sesión.
+  - Evidencias: `flujos-evaluaciones-2026-12-03-{apex,workersdev}.json`.
+  - En la primera ejecución, un paso del script falló por una suposición del propio script: esperaba una carpeta de Exámenes por omisión, pero las cuentas nuevas no tienen ninguna y `carpetaId` es opcional. Se corrigió el script, no el producto.
+- **Datos.** Solo cuentas sintéticas `@ejemplo.test` en la base del entorno de demostración. Neon production no se tocó.
+- **Experiencia de usuario (sección 33).** Se integra a continuación en un commit separado, para poder revertirlo por sí solo. Su verificación tras el despliegue se registra al cerrarla.

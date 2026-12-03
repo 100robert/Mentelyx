@@ -11,6 +11,7 @@ export const galeria: Experiencia = {
   clave: 'galeria',
   titulo: 'Un mismo lienzo para todas las materias',
   disciplina: 'Varias disciplinas',
+  niveles: ['SECUNDARIA', 'PREUNIVERSITARIO'],
   descripcion: 'Física, química, biología, historia, economía, astronomía, literatura y programación con los mismos bloques.',
   contexto: 'Estoy explorando ejemplos de distintas materias: fuerzas, la molécula de metano, la célula, la Revolución francesa, oferta y demanda, la tercera ley de Kepler, figuras retóricas y derivadas numéricas.',
   pizarra: 'NUMERICA',

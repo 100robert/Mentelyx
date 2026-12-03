@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Icono } from '@/components/ui/iconos';
+import { tituloDePregunta } from '@/features/bloques';
 import { mensajeDeError } from '@/lib/api-cliente';
 import { cambiarCarpeta, crearCarpeta, eliminarCarpeta, listarCarpetas, listarElementos, moverElemento, ServicioNoDisponible } from '../api';
 import { buscar, destinosValidos, hijas, nombreDisponible, profundidad, ruta, type Orden } from '../arbol';
@@ -260,7 +261,7 @@ export function ExploradorCarpetas({ modulo }: { modulo: Modulo }) {
                         <li key={e.id} className="carpeta-fila">
                           <Link href={enlaceElemento(e)} className="carpeta-abrir">
                             <Icono nombre={e.tipo === 'SESION' ? 'conversaciones' : e.tipo === 'PREPARACION' ? 'examen' : 'fuente'} />
-                            <span className="carpeta-nombre">{e.titulo}</span>
+                            <span className="carpeta-nombre">{tituloDePregunta(e.titulo)}</span>
                             <span className="carpeta-dato">{e.tipo === 'TEMA' ? 'Tema' : e.tipo === 'SESION' ? 'Sesión' : 'Preparación'}</span>
                             <span className="carpeta-dato carpeta-fecha">{fecha(e.actualizadoEn)}</span>
                           </Link>

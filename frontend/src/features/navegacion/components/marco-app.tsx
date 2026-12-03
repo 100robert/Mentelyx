@@ -107,7 +107,17 @@ export function MarcoApp({ espacios, children }: { espacios: EspacioMenu[]; chil
         </div>
 
         <nav aria-label="Principal" className="barra-grupo">
-          <ul className="barra-lista">{enlaces(ESTUDIO)}</ul>
+          <ul className="barra-lista">
+            {enlaces(ESTUDIO.slice(0, 1))}
+            {/* La acción más frecuente, justo debajo de Inicio y visible también con la barra contraída. */}
+            <li>
+              <Link href="/inicio?empezar=1" className="barra-enlace barra-enlace-accion" title={rail ? 'Nueva conversación' : undefined}>
+                <Icono nombre="mas" />
+                <span className="barra-texto">Nueva conversación</span>
+              </Link>
+            </li>
+            {enlaces(ESTUDIO.slice(1))}
+          </ul>
         </nav>
 
         {!rail && (
@@ -133,10 +143,6 @@ export function MarcoApp({ espacios, children }: { espacios: EspacioMenu[]; chil
                 Ver los {espacios.length} temas
               </Link>
             )}
-            <Link href="/inicio?empezar=1" className="barra-enlace barra-enlace-accion">
-              <Icono nombre="mas" />
-              <span className="barra-texto">Nueva conversación</span>
-            </Link>
           </section>
         )}
 

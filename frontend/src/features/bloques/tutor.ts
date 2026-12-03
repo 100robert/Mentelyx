@@ -24,6 +24,24 @@ export function idDeMensaje(mensajeId: string) {
 
 const recorte = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/** Comienzos de la instrucción que Inicio añade a la primera pregunta (`primeraPregunta`, en `features/aprendizaje`). */
+const INSTRUCCIONES = ['Quiero entenderlo bien: ', 'Quiero practicar con ejercicios: ', 'Quiero resolver una duda concreta: '];
+
+/**
+ * Título visible de una pregunta: las palabras de la persona, sin la instrucción automática de Inicio ni el punto que esta
+ * añade. Tolera el recorte (el servidor titula la sesión con los primeros 80 caracteres del primer mensaje), y solo actúa
+ * tras un fin de frase, así que no altera una pregunta escrita a mano como «Quiero entender las derivadas».
+ */
+export function tituloDePregunta(pregunta: string) {
+  const corte = [...pregunta.matchAll(/[.?!…]\s+(?=Q)/g)].find((m) => {
+    const resto = pregunta.slice(m.index + m[0].length).trimEnd().replace(/…$/, '');
+    return INSTRUCCIONES.some((i) => resto.startsWith(i) || i.startsWith(resto));
+  });
+  if (!corte) return pregunta;
+  const tema = pregunta.slice(0, corte.index + 1);
+  return tema.endsWith('.') ? tema.slice(0, -1) : tema;
+}
+
 /** Bloque `texto` (sin validar todavía) a partir de una respuesta del Tutor. */
 export function bloqueDeRespuesta(datos: { mensajeId: string; markdown: string; citas: CitaTutor[]; pregunta?: string; orden: number }) {
   const usados = new Set<number>();
@@ -48,7 +66,7 @@ export function bloqueDeRespuesta(datos: { mensajeId: string; markdown: string; 
     tipo: 'texto',
     orden: datos.orden,
     origen: 'tutor',
-    titulo: pregunta ? recorte(pregunta, 160) : 'Respuesta del Tutor',
+    titulo: pregunta ? recorte(tituloDePregunta(pregunta), 160) : 'Respuesta del Tutor',
     referencias,
     accesibilidad: { descripcion: recorte(pregunta ? `Respuesta del Tutor a: ${pregunta}` : 'Respuesta del Tutor.', 1500) },
     contenido: { markdown: recorte(datos.markdown.trim() || 'El Tutor no devolvió texto.', 20_000), ...(pregunta ? { pregunta: recorte(pregunta, 4000) } : {}) },
