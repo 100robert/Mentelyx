@@ -1592,3 +1592,99 @@ En el navegador (API `local-nvidia` en 8790 y `next dev` en 8791):
 - `MarkdownEnLinea` aplica el mismo formato a los pasos de un procedimiento, las celdas de tabla, los puntos de una comparación, los eventos de una línea de tiempo y el enunciado, las opciones, la pista y la explicación de una actividad.
 - **Verificado en Chrome (5/5):** 7 fórmulas dibujadas, la ecuación en bloque centrada, sin asteriscos sueltos, título y lista numerada, y los precios como texto.
 - `pnpm test`: 235/235.
+
+### 31.1. Publicación y pruebas sobre el despliegue (02/12/2026, Claude Code)
+
+**Publicación:**
+- Las otras dos sesiones confirmaron que habían terminado.
+- Se publicaron `be29a8f` y `8c72890` en `origin/main`. Gitleaks: 0 hallazgos en esos commits.
+- `marca/generado/` (PNG de origen) quedó sin versionar.
+
+**Secreto `AUTH_SECRET`:** se rotó con un valor aleatorio que no se imprimió:
+- `wrangler versions secret put` creó la versión `46c482b2`, que se desplegó;
+- Workers Builds heredó el secreto en la versión `6b7d09e7`.
+
+**Resultado del despliegue:**
+- **GitHub CI:** las 5 comprobaciones en verde.
+- **API (`6b7d09e7`):**
+  - entorno `demostracion`;
+  - tres secretos cifrados;
+  - `workers.dev` y las versiones de vista previa desactivados (comprobado por la API de Cloudflare).
+- **`mentelyx-web`:** desplegado por el propietario con Workers Builds (compilación `49743c50`).
+
+**Pruebas sobre `https://mentelyx-web.roberamqui.workers.dev`:**
+- **`scripts/humo-e2e.mjs`: 16/16 OK.** Cubre:
+  - SSG e ISR;
+  - cabeceras;
+  - middleware;
+  - CSRF;
+  - registro por el *service binding*;
+  - R2;
+  - indexación;
+  - Tutor con citas;
+  - persistencia;
+  - autorización por recurso;
+  - cierre de sesión.
+- **Comprobaciones complementarias: 18/18 OK.** Cubren:
+  - registro con perfil académico y `GET` del perfil;
+  - 400 ante un valor inválido;
+  - cierre e inicio de sesión;
+  - 401 con contraseña incorrecta;
+  - cookies `__Host-mentelyx.csrf` y `__Secure-mentelyx.session_token`;
+  - 403 sin token CSRF y 403 desde un origen ajeno;
+  - Tutor con `workers-ai` (`@cf/google/gemma-4-26b-a4b-it`), también para una cuenta MENOR, porque es una ruta ZDR;
+  - 404 a otra cuenta;
+  - 307 en las páginas protegidas sin sesión;
+  - `private, no-store` en las respuestas privadas.
+- **Verificación directa, solo lectura:**
+  - Neon `development`: 6 cuentas sintéticas con su perfil;
+  - Atlas: 5 conversaciones nuevas;
+  - R2 `mentelyx-archivos`: se recuperó el original de la fuente.
+
+**Errores bloqueantes:** ninguno.
+
+**Pendiente:**
+- confirmar el usuario de Atlas del secreto `MONGODB_URL`: el nivel de Atlas impide `$currentOp` y `usersInfo`;
+- la regla permanente de Atlas;
+- Bunny Stream: solo existe en el diseño (ADR-014 y ADR-051, video publicado y grabaciones pospuestos en V1); no hay integración en el código.
+
+### 31.2. Fase de integración y estabilización de la demostración (02/12/2026, Claude Code)
+
+**Rama:** `feature/demo-integrations`, creada desde `main` `8c72890` por instrucción del propietario. Sin push.
+
+**Alcance de las integraciones** (infraestructura 9.9):
+- **Culqi:** dentro de V1 solo para los planes estudiantiles y en modo TEST con una bandera; no concede recursos premium.
+- **Bunny Stream** (ADR-014 y ADR-051) y **RealtimeKit** (ADR-045, ADR-046 y ADR-081): pospuestos por ADR-093; no se integran.
+
+**Pruebas:**
+- **`scripts/flujos-despliegue-e2e.mjs`** (nuevo):
+  - recibe la URL;
+  - usa cuentas sintéticas con contraseñas aleatorias;
+  - mide los tiempos por paso y hace un resumen (mediana, p90, máximo);
+  - opciones `--sin-ia`, `--limite-tasa` y `--json`;
+  - sale con 1 si algo falla.
+  - Contra el despliegue: **22/22 OK**. 429 en el intento 31 con `Retry-After`. Mediana 1,6 s; p90 12,0 s; máximo 23,8 s (Tutor).
+  - Evidencia: `evidencias/despliegue/flujos-despliegue-2026-12-02.json`.
+- **`scripts/sembrar-demo.mjs`:**
+  - fuera de local exige `DEMO_CONTRASENA`;
+  - sustituye las contraseñas públicas del repositorio en cuentas ya existentes.
+- **Siembra online** con una contraseña privada en `backend/.secretos/demo-online.env`, que no se versiona. Las dos contraseñas públicas responden 401 para `demo.ana` y `demo.beto`.
+- **`flujos-v1-e2e.mjs`** online: **9/9 OK**.
+
+**Revisión en el navegador** (Chrome, 1366×768 y 390×844 táctil, cuenta sintética):
+- sin errores de consola en Inicio, Historial, Exámenes, Sesiones ni en la pizarra con respuesta;
+- un aviso de accesibilidad: un campo sin `id` ni `name`;
+- la pizarra muestra la respuesta de Workers AI;
+- antes de `096f9d5` las fórmulas salían en crudo; con la versión de las 23:13 UTC se ven bien.
+
+**Pendiente de la otra sesión:** las erratas de texto que se le avisaron («Explicamelo», «envia», «?.» y «..»).
+
+**Hallazgos:**
+- en Neon `development` hay dos cuentas con correo real `@gmail.com`, que no se tocaron; la decisión es del propietario;
+- el plan Gratuito limita a 15 consultas técnicas: los ensayos deben usar cuentas sintéticas;
+- la barra horizontal del Historial en escritorio ya estaba registrada.
+
+**Documentación:**
+- `guion-demostracion-academica.md` (nuevo);
+- infraestructura 9.9 (integraciones) y 9.10 (dominio propio);
+- 9.8 marcada como resuelta con Workers Paid.

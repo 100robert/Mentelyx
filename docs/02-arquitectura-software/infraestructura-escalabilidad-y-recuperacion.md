@@ -307,3 +307,59 @@ Es CPU real, no espera de red. El plan **Workers Free** limita cada petición a 
 - o delegar el hash a un servicio con más CPU, lo que añade una dependencia.
 
 Se deja como **bloqueo de despliegue** junto con R2 sin habilitar, el subdominio `workers.dev` sin crear y el *pooling* de conexiones (sección 9.7 y SDD, sección 26).
+
+**Estado (02/12/2026):** resuelto con Workers Paid. El registro y el inicio de sesión funcionan en el despliegue (sección 9.6).
+
+### 9.9. Integraciones externas para la demostración: alcance en V1 (02/12/2026)
+
+Evaluación pedida por el propietario para la fase de estabilización de la demostración académica (presentaciones del 04/12/2026 y unas dos semanas después). Criterio: ADR-093 (alcance V1) y las decisiones de cada proveedor. Ninguna integración se habilita sin documentar la decisión.
+
+| Servicio | Decisiones | ¿Dentro de V1? | Estado en el código | Decisión para la demostración |
+|---|---|---|---|---|
+| **CulqiOnline** (pagos) | ADR-005, ADR-043, ADR-052, ADR-080 (planes estudiantiles en V1), ADR-082 (Culqi; **bloqueada para producción** por afiliación y contrato) | **Sí**, solo los planes estudiantiles. Los planes docentes están pospuestos | M5 solo tiene planes, límites y el libro de recursos. No existen `payment_orders`, `processed_webhooks`, `subscriptions` ni `PaymentPort` (persistencia, sección 7.5; API: `POST /pagos/ordenes` y `POST /pagos/webhook`) | Adaptador **TEST** detrás de una bandera apagada por omisión, con dobles de prueba rotulados mientras no haya llaves TEST. **No** activa planes ni cobros: un pago TEST aprobado no concede recursos premium (restricción del propietario). Va en la rama `feature/demo-integrations` y no se despliega sin autorización |
+| **Bunny Stream** (video) | ADR-009, ADR-014 (condicionada a pruebas en Perú; **bloqueada para producción**), ADR-051 (grabaciones, pospuesta por ADR-093) | **No.** En V1 ninguna función consume video: la publicación de cursos y las grabaciones están pospuestas | Solo diseño (`media_assets` de M2; R2 para binarios). Sin adaptador | **No se integra** para la demostración: sería código sin consumidor. Para habilitarla haría falta un ADR que modifique ADR-093 y defina la función que la usa (por ejemplo, video como fuente de un tema), con URL firmadas por token |
+| **RealtimeKit** (videollamadas) | ADR-045 (Aulas Live), ADR-046 (SFU y RealtimeKit como candidato), ADR-081 (Docente Live), todas **pospuestas después de V1** (ADR-093) | **No.** Salas, participantes y sesiones son funciones docentes | Sin adaptador; el flujo audiovisual no pasaría por Hono (ADR-046) | **No se integra.** Reabrirla exige revisar ADR-093, y M4 sigue sin construir en V1 |
+
+**Variables que necesitará cada integración** (ninguna se configura todavía):
+
+- **Culqi (API):**
+  - variables `CULQI_MODO=TEST` y `PAGOS_HABILITADOS=false`, que es la bandera;
+  - secretos de Workers `CULQI_LLAVE_SECRETA` (`sk_test_…`) y la llave de verificación de webhooks que indique el panel de Culqi.
+- **Culqi (frontend):** la llave pública `pk_test_…` como variable de compilación `NEXT_PUBLIC_CULQI_LLAVE_PUBLICA`. Es pública por diseño.
+  - La CSP tendría que permitir el script y el *iframe* de Culqi Checkout.
+  - LIVE solo con llaves `sk_live_`/`pk_live_` y una decisión del propietario. El adaptador rechaza mezclar `CULQI_MODO=TEST` con llaves `live`.
+- **Bunny Stream** (si se aprobara):
+  - variables `BUNNY_STREAM_LIBRARY_ID=829695` y `BUNNY_STREAM_CDN_HOST`;
+  - secretos `BUNNY_STREAM_API_KEY` (de la videoteca, nunca la de la cuenta) y `BUNNY_STREAM_TOKEN_AUTH_KEY`;
+  - en la CSP, `frame-src` o `media-src` del reproductor.
+- **RealtimeKit:** no aplica en V1.
+
+### 9.10. Paso a un dominio propio (inventario, 02/12/2026)
+
+El origen público aparece en **dos lugares de configuración**, sin URL fijas en el código:
+
+| Qué | Dónde | Cambio |
+|---|---|---|
+| `AUTH_URL` | `backend/wrangler.jsonc`, `env.demostracion.vars` | `https://<dominio>` |
+| `AUTH_ORIGENES` | El mismo bloque | Durante la transición, `https://<dominio>,https://mentelyx-web.roberamqui.workers.dev`; al terminarla, solo el dominio |
+| `NEXT_PUBLIC_SITIO_URL` | Variable de compilación de Workers Builds (`mentelyx-web`) | `https://<dominio>`. Se lee en `frontend/src/lib/sitio.ts`: enlaces canónicos y metadatos |
+| Dominio del Worker web | Panel: `mentelyx-web` → Settings → Domains & Routes → *Custom domain*. También puede ir en `frontend/wrangler.jsonc` con `"routes": [{ "pattern": "<dominio>", "custom_domain": true }]` | Requiere la zona DNS en Cloudflare |
+
+**Qué no cambia:**
+- **Cookies:** `__Host-mentelyx.csrf` y `__Secure-mentelyx.session_token` no fijan `Domain`, así que valen para el host que las emite. Al cambiar de dominio, las sesiones abiertas en workers.dev no pasan al dominio nuevo y hay que volver a iniciar sesión.
+- **CSP:** solo usa `'self'`.
+- **Redirecciones del middleware:** son relativas.
+- **API:** sigue sin URL pública; el *service binding* no depende del dominio.
+
+**Al cambiar de dominio, además:**
+- dominios permitidos de Bunny Stream, si se integra;
+- URL de webhooks de Culqi (`https://<dominio>/api/v1/pagos/webhook`), cuando exista;
+- `URL_PUBLICA` de `.github/workflows/despliegue.yml` (despliegue manual);
+- los scripts E2E reciben la URL como parámetro y no requieren cambios.
+
+**Orden recomendado:**
+1. agregar el dominio al Worker web;
+2. desplegar la API con el dominio en `AUTH_URL` y ambos orígenes en `AUTH_ORIGENES`;
+3. recompilar la web con `NEXT_PUBLIC_SITIO_URL` nuevo;
+4. `scripts/humo-e2e.mjs` y `scripts/flujos-despliegue-e2e.mjs` contra el dominio;
+5. retirar workers.dev de `AUTH_ORIGENES`, o redirigirlo al dominio.
