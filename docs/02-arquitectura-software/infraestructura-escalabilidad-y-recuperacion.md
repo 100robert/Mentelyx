@@ -152,7 +152,12 @@ Fuente: [instrucción maestra](../00-gestion-del-proyecto/sprint-02/instruccion-
 
 ### 9.1. Tecnologías objetivo
 
-Cloudflare Workers Paid, Workers AI, Queues, R2, Neon, MongoDB Atlas, Upstash Redis, RealtimeKit (candidato audiovisual sujeto a prueba, ADR-046), Bunny Stream, Cloudflare Browser Run y Resend como referencia de correo transaccional; CulqiOnline como pasarela (ADR-082). Ninguno está contratado.
+Cloudflare Workers Paid, Workers AI, Queues, R2, Neon, MongoDB Atlas, Upstash Redis, RealtimeKit (candidato audiovisual sujeto a prueba, ADR-046), Bunny Stream, Cloudflare Browser Run y Resend como proveedor seleccionado de correo transaccional (ADR-096); CulqiOnline como pasarela (ADR-082). **Estado al 02/12/2026:**
+- **En uso:** Workers Paid, Workers AI, R2, Neon (rama `development`) y Atlas.
+- **Cuentas gratuitas creadas por el propietario, sin plan de pago:** Resend.
+- **Dominio:** `mentelyx.org.pe` (ADR-097).
+- **Configurados externamente, sin integrar:** Culqi TEST, Bunny Stream y RealtimeKit (sección 9.9).
+- **Sin contrato:** todo lo demás.
 
 ### 9.2. Cotas de inferencia a uso completo por plan (diseño, no medición)
 
@@ -183,7 +188,7 @@ Las cotas excluyen almacenamiento, embeddings, OCR, renderizado, video, infraest
 | RealtimeKit | USD 0,002 por participante-minuto; exportación USD 0,010 por minuto | developers.cloudflare.com/realtime/realtimekit/platform/pricing | Por verificar |
 | Bunny Stream | Almacenamiento desde USD 0,01 por GB | bunny.net/pricing/stream | Por verificar |
 | Browser Run | Asignación incluida y excesos | developers.cloudflare.com/browser-run/pricing | Por verificar |
-| Resend | Límites gratuitos y plan | resend.com/pricing | Por verificar |
+| Resend | Plan Free: 3.000 correos al mes, 100 al día, 3 dominios, 30 días de retención | resend.com/pricing | Consultado el 02/12/2026; es el plan elegido (ADR-096) |
 | Tipo de cambio | Fechado y verificable | sbs.gob.pe | Por verificar |
 
 No se presenta un costo de infraestructura mensual (por ejemplo, S/420) ni un punto de equilibrio como medición (IM, sección 18.2).
@@ -340,10 +345,40 @@ El origen público aparece en **dos lugares de configuración**, sin URL fijas e
 
 | Qué | Dónde | Cambio |
 |---|---|---|
-| `AUTH_URL` | `backend/wrangler.jsonc`, `env.demostracion.vars` | `https://<dominio>` |
-| `AUTH_ORIGENES` | El mismo bloque | Durante la transición, `https://<dominio>,https://mentelyx-web.roberamqui.workers.dev`; al terminarla, solo el dominio |
-| `NEXT_PUBLIC_SITIO_URL` | Variable de compilación de Workers Builds (`mentelyx-web`) | `https://<dominio>`. Se lee en `frontend/src/lib/sitio.ts`: enlaces canónicos y metadatos |
-| Dominio del Worker web | Panel: `mentelyx-web` → Settings → Domains & Routes → *Custom domain*. También puede ir en `frontend/wrangler.jsonc` con `"routes": [{ "pattern": "<dominio>", "custom_domain": true }]` | Requiere la zona DNS en Cloudflare |
+| `AUTH_URL` | `backend/wrangler.jsonc`, `env.demostracion.vars` | `https://mentelyx.org.pe`. **Preparado** (ADR-097), sin desplegar |
+| `AUTH_ORIGENES` | El mismo bloque | `https://mentelyx.org.pe,https://mentelyx-web.roberamqui.workers.dev` durante la transición; al cerrarla, solo el dominio. **Preparado**, sin desplegar |
+| `NEXT_PUBLIC_SITIO_URL` | Variable de compilación de Workers Builds (`mentelyx-web`); no se versiona porque `.gitignore` excluye `.env.*` | `https://mentelyx.org.pe`. Se lee en `frontend/src/lib/sitio.ts` (enlaces canónicos y metadatos). Cambio en el panel |
+| Dominio del Worker web | `frontend/wrangler.jsonc`: `"routes": [{ "pattern": "mentelyx.org.pe", "custom_domain": true }]` y `"workers_dev": true` explícito, porque con rutas definidas omitirlo podría desactivar workers.dev. Equivale a *Custom domain* en el panel | **Preparado**; zona activa en Cloudflare (`frida`/`sid.ns.cloudflare.com`) |
+| `URL_PUBLICA` | Variable del repositorio en GitHub (`.github/workflows/despliegue.yml`, despliegue manual) | `https://mentelyx.org.pe` antes de usar ese flujo |
+
+**Estado comprobado el 02/12/2026:**
+- **DNS:** los NS públicos ya apuntan a Cloudflare, pero el apex aún no resuelve ni responde por HTTPS. El enlace con `mentelyx-web` estaba en curso.
+- **Validación sin desplegar:** `wrangler deploy --dry-run` de ambos Workers fue correcto. La API muestra `AUTH_URL` = `https://mentelyx.org.pe`.
+
+**Revisión del 02/12/2026 (tarde):**
+- **Zona:** activa, plan Free.
+- **Ruta sobrante:** había una ruta de Workers `mentelyx.org.pe` → `mentelyx-web` sin registro DNS, así que el apex no resolvía. Se **eliminó**; la zona queda sin rutas.
+- **`www.mentelyx.org.pe`:** es dominio personalizado de `mentelyx-web` y responde 200 en `/` y en `/api/v1/salud`.
+- **Apex:** responde 530 (sin Worker).
+- **workers.dev:** sigue habilitado.
+
+**Cómo sincroniza Wrangler 4.166 (comprobado en su código):** `wrangler deploy` reemplaza los dominios personalizados del Worker con los del archivo (`domains/records`, `override_scope: true`) y también las rutas. Por eso `frontend/wrangler.jsonc` declara **apex y `www`**; si no, el despliegue retiraría `www`. En compilaciones sin terminal, Wrangler sobrescribe los registros DNS en conflicto.
+
+**`www` → apex:**
+- `www` es dominio personalizado y aporta su propio registro DNS.
+- Una *Single Redirect* 301 actúa antes que el Worker: condición `http.host eq "www.mentelyx.org.pe"`, destino `concat("https://mentelyx.org.pe", http.request.uri.path)`, conservando la *query string*.
+- `www` no se añade a `AUTH_ORIGENES`.
+
+**Token de Workers Builds:**
+- Según la documentación de configuración de Workers Builds, el token predeterminado incluye *Zone → Workers Routes → Edit* para **todas las zonas** de la cuenta. Así incluiría `mentelyx.org.pe` aunque la zona sea posterior al token.
+- Con la sesión OAuth de Wrangler no se pueden leer los tokens (403): hay que comprobarlo en el panel para **ambos** Workers.
+- Wrangler publica los dominios **después** de subir la versión: si el token falla ahí, la versión nueva ya está activa y la compilación figura como fallida.
+
+**Publicación segura:**
+- Los cambios son compatibles con workers.dev, porque ambos orígenes quedan permitidos.
+- Se publican al integrar en `main` (Workers Builds) **solo** con autorización y después de comprobar el dominio.
+- **Reversión de la API:** `wrangler versions deploy <versión anterior>@100% --env demostracion`.
+- **Reversión de la web:** *Deployments → Rollback* en el panel.
 
 **Qué no cambia:**
 - **Cookies:** `__Host-mentelyx.csrf` y `__Secure-mentelyx.session_token` no fijan `Domain`, así que valen para el host que las emite. Al cambiar de dominio, las sesiones abiertas en workers.dev no pasan al dominio nuevo y hay que volver a iniciar sesión.
@@ -363,3 +398,130 @@ El origen público aparece en **dos lugares de configuración**, sin URL fijas e
 3. recompilar la web con `NEXT_PUBLIC_SITIO_URL` nuevo;
 4. `scripts/humo-e2e.mjs` y `scripts/flujos-despliegue-e2e.mjs` contra el dominio;
 5. retirar workers.dev de `AUTH_ORIGENES`, o redirigirlo al dominio.
+
+**Comprobación del 03/12/2026, sin desplegar.** El apex quedó vinculado como dominio personalizado de `mentelyx-web` desde el panel, y Cloudflare creó el registro DNS y el certificado. El paso 1 está hecho; los pasos 2 a 5 siguen pendientes.
+
+*Versiones activas, que sirven para revertir:*
+
+| Worker | Versión activa (100 %) | Creada (UTC) | Versión anterior |
+|---|---|---|---|
+| `mentelyx-api` (`demostracion`) | `d40b7dac-2bb2-4cac-8df5-c8c95c4afda6` | 03/12 00:00:10 | `30fa0dcc-4510-4768-b936-79cd365a350e` (02/12 23:13) |
+| `mentelyx-web` | `d5af5027-b548-4f00-9a8e-13ca89162dbf` | 03/12 00:00:26 | `86944f49-103c-4d2e-90d2-b2d425119bda` (02/12 23:13) |
+
+*TLS y HTTP:*
+
+| Origen | TLS | Certificado | `/` · `/auth/ingresar` · `/api/v1/salud` | Puerto 80 |
+|---|---|---|---|---|
+| `mentelyx.org.pe` | TLS 1.3, h2, válido | Google Trust Services WE1; SAN apex y `*.mentelyx.org.pe`; hasta 03/03/2027 | 200 · 200 · 200 (7 módulos) | **200, sin redirigir a HTTPS** |
+| `www.mentelyx.org.pe` | TLS 1.3, h2, válido | Google Trust Services WE1; SAN apex y `www`; hasta 03/03/2027 | 200 · 200 · 200 | **200, sin redirigir** |
+| `mentelyx-web.roberamqui.workers.dev` | TLS 1.3, h2, válido | Let's Encrypt YE1, comodín de la cuenta | 200 · 200 · 200 | 200 |
+
+En los tres orígenes se comprobó también:
+- cabeceras `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `nosniff` y `Referrer-Policy`;
+- `/inicio` sin sesión responde 307 hacia `/auth/ingresar`;
+- `GET /api/v1/auth/csrf` emite `__Host-mentelyx.csrf`.
+
+*Hallazgos:*
+- **Mutaciones en el apex y en `www`: 403 «Origen no permitido».** La API activa (`d40b7dac`) todavía tiene `AUTH_ORIGENES` sin el dominio, de modo que registro, inicio de sesión y Tutor **no funcionan en el dominio** hasta desplegar el paso 2.
+  - `flujos-despliegue-e2e.mjs` sobre el apex, `--sin-ia`: 8 aprobados, 11 fallidos, 3 omitidos. Las fallas son todas consecuencia de ese 403. Evidencia: `evidencias/despliegue/flujos-despliegue-2026-12-03-apex.json`.
+  - `www` quedará igual también después del paso 2, porque no está en `AUTH_ORIGENES`: necesita la redirección a apex descrita arriba.
+- **Enlaces canónicos, `og:url`, `sitemap.xml` y la línea `Sitemap` de `robots.txt` apuntan a workers.dev,** porque `NEXT_PUBLIC_SITIO_URL` sigue pendiente (paso 3).
+- **El puerto 80 responde 200 sin redirigir.** Conviene activar *Always Use HTTPS* en la zona; HSTS solo actúa después de una visita por HTTPS. En HTTP no habría sesión, porque las cookies son `__Host-` y `__Secure-`.
+- **`robots.txt`:** Cloudflare antepone su bloque gestionado de *content signals* (bloquea crawlers de entrenamiento) y conserva las reglas de Mentelyx después.
+
+*Referencia en workers.dev:* `flujos-despliegue-e2e.mjs` dio 21 aprobados, 0 fallidos y 1 omitido (límite de intentos). Tutor con `@cf/google/gemma-4-26b-a4b-it`, ZDR para la cuenta menor; mediana 957 ms. Evidencia: `evidencias/despliegue/flujos-despliegue-2026-12-03-workersdev.json`.
+
+**Diagnóstico del registro y del inicio de sesión en el dominio (03/12/2026).** Petición real: `GET /api/v1/auth/csrf` y luego `POST /auth/login` y `/auth/registro` con `Origin` del propio sitio, token CSRF y cookie `__Host-mentelyx.csrf`. Se usó un correo sintético y no se creó ninguna cuenta.
+
+| Origen | CSRF | Login | Registro (contrato inválido a propósito) | Capa que responde |
+|---|---|---|---|---|
+| `mentelyx.org.pe` | 200, `__Host-` (HttpOnly, Secure, SameSite) | **403 «Origen no permitido»** | **403** | `verificarOrigen` (`shared/http.ts`), antes del CSRF y de Better Auth |
+| `www.mentelyx.org.pe` | 200 | 403 | 403 | `verificarOrigen` |
+| workers.dev | 200 | 401 (credenciales inválidas) | 400 (contrato) | Better Auth y validación: el origen y el CSRF pasan |
+
+- **Causa:** la versión activa de la API (`d40b7dac`) se publicó con `AUTH_ORIGENES` = workers.dev.
+- **No es causa:** el CSRF, las cookies, Better Auth ni el DNS. Tampoco `NEXT_PUBLIC_SITIO_URL`, que solo afecta a los enlaces canónicos, Open Graph y el sitemap.
+- **No se desactiva ninguna defensa:** la corrección es la configuración ya preparada en `env.demostracion`.
+
+**La configuración objetivo, comprobada en local:** API en el puerto 8794 con `ENTORNO=staging`, `AUTH_URL=https://mentelyx.org.pe` y `AUTH_ORIGENES` = apex y workers.dev, sobre el PostgreSQL de Docker con una cuenta `@ejemplo.test`.
+- **Apex:** registro 201, login 200 con `__Secure-mentelyx.session_token`, sesión 200, logout 200.
+- **workers.dev:** login 200 y sesión 200; el respaldo funciona aunque `AUTH_URL` sea el apex.
+- **`www` y un sitio ajeno:** 403.
+- Sin la base de datos, el límite de autenticación responde 503: falla cerrado, como está diseñado.
+
+**`NEXT_PUBLIC_SITIO_URL`:** el HTML desplegado tiene `canonical` y `og:url` = `https://mentelyx-web.roberamqui.workers.dev`. Eso indica que la variable de compilación aún vale workers.dev; sin valor, el código usaría `http://localhost:8788`.
+- **Cómo cambiarla:** *Workers & Pages → mentelyx-web → Settings → Build → Variables and secrets*, en las variables **de compilación**, no las de tiempo de ejecución. Se pone `NEXT_PUBLIC_SITIO_URL` = `https://mentelyx.org.pe`, sin barra final, y se guarda.
+- Rige en la **siguiente compilación**: conviene cambiarla **antes** del push para que la recompilación ya la use.
+- Hace falta un rol con edición de Workers sobre la cuenta, como el del propietario.
+
+**Integración controlada propuesta**, solo con autorización:
+- **Contenido:** `origin/main`, más `96d6603` (scripts E2E y documentación), más un commit de dominio:
+  - `backend/wrangler.jsonc` y `backend/worker-configuration.d.ts`;
+  - documentación y evidencias.
+- **`frontend/wrangler.jsonc` (rutas del dominio) queda fuera**, por estas razones:
+  - el apex y `www` ya son dominios del Worker desde el panel;
+  - un despliegue sin `routes` no los toca, como mostró el de las 00:00 UTC, que conservó `www`;
+  - el permiso *Zone → Workers Routes* del token de compilación sigue sin verificarse.
+- **También queda fuera:** el rediseño local de Inicio, Redis, Resend y los consumidores de colas.
+- **Reversión:**
+  - API: `npx wrangler versions deploy d40b7dac-2bb2-4cac-8df5-c8c95c4afda6@100% --env demostracion`;
+  - web: `d5af5027-b548-4f00-9a8e-13ca89162dbf` (*Deployments → Rollback*).
+- **Verificación posterior:** `flujos-despliegue-e2e.mjs` contra el apex y contra workers.dev.
+
+### 9.11. Cloudflare Queues y Resend: pasos externos (ADR-008, ADR-096, 02/12/2026)
+
+Los recursos y valores no secretos se fijan aquí. Los bindings y secretos se agregan **junto con el código** que los usa, por dos motivos:
+- un *producer* que apunta a una cola inexistente hace fallar el despliegue;
+- un *consumer* sin manejador `queue()` agota los reintentos.
+
+**Cloudflare Queues** (cuenta con Workers Paid; usa la cola ya diseñada en la sección 4, sin recursos nuevos):
+
+1. Crear las colas desde `backend/`:
+   - `npx wrangler queues create mentelyx-transversal`;
+   - `npx wrangler queues create mentelyx-transversal-dlq`.
+
+   **Hecho el 03/12/2026** desde el panel, por el propietario. Comprobado con `wrangler queues list` e `info`:
+
+   | Cola | ID | Creada (UTC) | Productores | Consumidores |
+   |---|---|---|---|---|
+   | `mentelyx-transversal` | `e5801265886b465a95fbdf9bea308ddf` | 03/12 13:44:13 | 0 | 0 |
+   | `mentelyx-transversal-dlq` | `cbae52182fec430b9ccf126dab4e8996` | 03/12 13:44:54 | 0 | 0 |
+
+   - Jurisdicción global, retención de 4 días y ambas vacías, según el panel.
+   - **Sin bindings, productores ni consumidores**, a propósito. El paso 2 llega con el código que las use y queda **fuera** de la integración del dominio para la demostración del 04/12.
+   - Hasta entonces, la entrega asíncrona sigue siendo el outbox de M2 con el relay y el cron (sección 4 y auditoría del 03/12/2026).
+2. Con la integración, añadir en `env.demostracion` de `backend/wrangler.jsonc` (los entornos no heredan la configuración de nivel superior):
+   ```jsonc
+   "queues": {
+     "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }],
+     "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5,
+                     "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+   }
+   ```
+   - Se usan 3 reintentos, según la sección 4.
+   - Las esperas de 5, 30 y 120 s se aplican por mensaje al reintentar.
+   - En local, Miniflare emula las colas.
+3. **Costo:** según la tarifa publicada, entra en la asignación de Workers Paid. El consumo se verifica en el panel; no se presenta como medido.
+
+**Resend** (plan Free; cuenta ya creada por el propietario):
+
+1. **Dominio:** *Domains → Add domain* → `correo.mentelyx.org.pe`. Resend recomienda un subdominio para aislar la reputación. Elegir la región más cercana que se ofrezca.
+2. **DNS** en la zona `mentelyx.org.pe` de Cloudflare. El nombre va sin el dominio raíz y todos los registros quedan en *DNS only*. Los valores exactos se copian del panel de Resend:
+
+   | Tipo | Nombre | Valor | Prioridad |
+   |---|---|---|---|
+   | MX | `send.correo` | `feedback-smtp.<región>.amazonses.com` (el que muestre Resend) | 10, u otra libre |
+   | TXT | `send.correo` | `v=spf1 include:amazonses.com ~all` | — |
+   | TXT | `resend._domainkey.correo` | `p=…` (clave DKIM pública de Resend) | — |
+   | TXT | `_dmarc` | `v=DMARC1; p=none;` para empezar en modo observación; endurecer después | — |
+
+   - La opción automática de Resend (*Sign in to Cloudflare*, Domain Connect) crea los mismos registros; conviene revisarlos antes de aceptar.
+   - No se configura correo entrante (MX `inbound`).
+   - La verificación puede tardar hasta 72 h.
+3. **Clave de API:**
+   - Cuando el dominio esté verificado, crear una clave `sending_access` restringida a `correo.mentelyx.org.pe` (nombre sugerido: `mentelyx-api-demostracion`).
+   - Después, revocar la clave inicial, que se creó sin dominio y probablemente con `full_access`.
+   - La clave no entra en el repositorio ni en conversaciones. En local va en `backend/.dev.vars` o `backend/.secretos/resend.env`, ambos ignorados por Git.
+4. **Secreto del Worker,** al publicar la integración: `npx wrangler secret put RESEND_API_KEY --env demostracion`. Si la última versión subida no está desplegada, usar `wrangler versions secret put` y desplegar esa versión.
+5. **Variables no secretas,** con la integración: `CORREO_REMITENTE` = `Mentelyx <no-responder@correo.mentelyx.org.pe>`.
+6. **Cupo:** 100 correos al día y 3.000 al mes. Las pruebas usan buzones propios o las direcciones de prueba de Resend, nunca cuentas `@ejemplo.test`, que rebotarían. No se habilita *pay-as-you-go* sin autorización.

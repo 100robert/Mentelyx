@@ -2,7 +2,7 @@
 
 **Fechas:** 04/12/2026 y una segunda presentación unas dos semanas después.
 
-**Entorno:** `https://mentelyx-web.roberamqui.workers.dev`
+**Entorno:** `https://mentelyx-web.roberamqui.workers.dev`. El dominio `https://mentelyx.org.pe` (ADR-097) se usa solo si antes de la presentación pasa las mismas pruebas de la sección 1; workers.dev sigue como respaldo.
 - Cloudflare Workers;
 - Neon `development`;
 - MongoDB Atlas;

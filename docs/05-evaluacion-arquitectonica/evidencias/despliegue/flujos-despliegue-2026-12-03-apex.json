@@ -1,0 +1,150 @@
+{
+  "base": "https://mentelyx.org.pe",
+  "fecha": "2026-12-03T13:51:14.177Z",
+  "opciones": {
+    "sinIa": true,
+    "limiteTasa": false
+  },
+  "resumen": {
+    "aprobados": 8,
+    "fallidos": 11,
+    "omitidos": 3,
+    "msMediana": 186,
+    "msP90": 630,
+    "msMaximo": 630
+  },
+  "resultados": [
+    {
+      "paso": "Salud de la API a través del frontend (service binding)",
+      "resultado": "OK",
+      "ms": 630,
+      "detalle": "200 · 7 módulos"
+    },
+    {
+      "paso": "Registro de cuenta adulta con perfil académico",
+      "resultado": "FALLA",
+      "ms": 410,
+      "detalle": "estado 403 NO_AUTORIZADO"
+    },
+    {
+      "paso": "Perfil académico persistido (GET)",
+      "resultado": "FALLA",
+      "ms": 197,
+      "detalle": "estado 401"
+    },
+    {
+      "paso": "Validación de entrada: nivel inexistente → 400",
+      "resultado": "FALLA",
+      "ms": 669,
+      "detalle": "estado 403"
+    },
+    {
+      "paso": "Cierre de sesión y sesión revocada",
+      "resultado": "FALLA",
+      "ms": 375,
+      "detalle": "logout 403"
+    },
+    {
+      "paso": "Inicio de sesión con contraseña incorrecta → 401",
+      "resultado": "FALLA",
+      "ms": 407,
+      "detalle": "estado 403"
+    },
+    {
+      "paso": "Inicio de sesión y cookies protegidas",
+      "resultado": "FALLA",
+      "ms": 442,
+      "detalle": "estado 403"
+    },
+    {
+      "paso": "CSRF: mutación sin token → 403",
+      "resultado": "OK",
+      "ms": 186,
+      "detalle": "403"
+    },
+    {
+      "paso": "Origen ajeno: mutación → 403",
+      "resultado": "OK",
+      "ms": 354,
+      "detalle": "403"
+    },
+    {
+      "paso": "Conversación del Tutor creada",
+      "resultado": "FALLA",
+      "ms": 357,
+      "detalle": "estado 403 NO_AUTORIZADO"
+    },
+    {
+      "paso": "Tutor IA · consulta general",
+      "resultado": "OMITIDO",
+      "ms": 0,
+      "detalle": "--sin-ia"
+    },
+    {
+      "paso": "Persistencia de la conversación (MongoDB) y listado",
+      "resultado": "FALLA",
+      "ms": 186,
+      "detalle": "detalle 400"
+    },
+    {
+      "paso": "Respuesta privada sin caché compartida",
+      "resultado": "FALLA",
+      "ms": 197,
+      "detalle": "cache-control «»"
+    },
+    {
+      "paso": "Cuenta menor: registro con perfil MENOR",
+      "resultado": "FALLA",
+      "ms": 384,
+      "detalle": "estado 403 NO_AUTORIZADO"
+    },
+    {
+      "paso": "Cuenta menor: Tutor solo por proveedor sin retención (ZDR)",
+      "resultado": "OMITIDO",
+      "ms": 0,
+      "detalle": "--sin-ia"
+    },
+    {
+      "paso": "Autorización por recurso: otra cuenta no ve la conversación",
+      "resultado": "FALLA",
+      "ms": 172,
+      "detalle": "estado 400"
+    },
+    {
+      "paso": "Página protegida sin sesión · /aprendizaje",
+      "resultado": "OK",
+      "ms": 188,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /examenes",
+      "resultado": "OK",
+      "ms": 185,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /tutor",
+      "resultado": "OK",
+      "ms": 183,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "Página protegida sin sesión · /configuracion",
+      "resultado": "OK",
+      "ms": 156,
+      "detalle": "307 → /auth/ingresar"
+    },
+    {
+      "paso": "API privada sin sesión → 401",
+      "resultado": "OK",
+      "ms": 174,
+      "detalle": "401 NO_AUTENTICADO"
+    },
+    {
+      "paso": "Límite de intentos de inicio de sesión",
+      "resultado": "OMITIDO",
+      "ms": 0,
+      "detalle": "usar --limite-tasa"
+    }
+  ]
+}

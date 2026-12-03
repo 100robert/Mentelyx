@@ -111,9 +111,10 @@
       "vars": {
         "ENTORNO": "staging",
         "MONGODB_DB": "mentelyx",
-        // Origen público inicial de la demo: el Worker del frontend en workers.dev (mentelyx-web).
-        "AUTH_URL": "https://mentelyx-web.roberamqui.workers.dev",
-        "AUTH_ORIGENES": "https://mentelyx-web.roberamqui.workers.dev",
+        // Origen público: el dominio propio (ADR-097). workers.dev queda como respaldo durante la transición; al cerrarla,
+        // se retira de AUTH_ORIGENES (infraestructura, sección 9.10). Las cookies no fijan Domain: valen por host.
+        "AUTH_URL": "https://mentelyx.org.pe",
+        "AUTH_ORIGENES": "https://mentelyx.org.pe,https://mentelyx-web.roberamqui.workers.dev",
         "IA_PROVEEDOR": "workers-ai",
         // DeepSeek V4.1 Flash exige Workers Paid o créditos: «deepseek» solo con autorización del propietario.
         "IA_RUTA_TECNICA": "respaldo-general",

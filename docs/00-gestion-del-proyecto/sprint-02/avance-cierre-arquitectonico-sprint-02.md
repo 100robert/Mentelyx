@@ -1688,3 +1688,150 @@ En el navegador (API `local-nvidia` en 8790 y `next dev` en 8791):
 - `guion-demostracion-academica.md` (nuevo);
 - infraestructura 9.9 (integraciones) y 9.10 (dominio propio);
 - 9.8 marcada como resuelta con Workers Paid.
+
+### 31.3. Seguimiento del 02/12/2026
+
+- **Cuentas `@gmail.com` de Neon `development`:** las creó el propietario para probar. Se conservan.
+- **Erratas de la otra sesión:**
+  - «Explícamelo» y «envía» ya estaban bien escritas.
+  - «?.», «..» y el contador por tipo de consulta se corrigieron en `ee77026` (en `origin/main`).
+
+## 32. Dominio propio, Resend y Queues: decisiones y preparación (02/12/2026, Claude Code)
+
+**Decisiones del propietario:**
+- **Sin Google OAuth por ahora:** se mantiene Better Auth (ADR-004/033/044).
+- **Resend:** se formaliza como proveedor seleccionado de correo transaccional, en plan gratuito → **ADR-096**.
+- **Dominio:** transición segura a `https://mentelyx.org.pe` (Punto.pe; Cloudflare DNS, zona Free), con workers.dev de respaldo → **ADR-097**.
+- **Sin activar:** Culqi TEST, Bunny Stream y RealtimeKit están configurados fuera del repositorio, pero no se integran (ADR-093).
+
+**Cambios preparados, sin desplegar ni confirmar** (rama `feature/demo-integrations`):
+- **`backend/wrangler.jsonc`** (`env.demostracion`):
+  - `AUTH_URL` = `https://mentelyx.org.pe`;
+  - `AUTH_ORIGENES` = dominio + workers.dev.
+- **`backend/worker-configuration.d.ts`:** regenerado con `wrangler types`; solo cambian esas variables.
+- **`frontend/wrangler.jsonc`:** ruta `custom_domain` para `mentelyx.org.pe` y `workers_dev: true` explícito.
+- **`NEXT_PUBLIC_SITIO_URL`:** se cambia en el panel de Workers Builds; no se versiona porque `.env.*` está ignorado.
+- **Verificación:** `wrangler deploy --dry-run` de ambos Workers correcto. Las pruebas sobre el dominio quedan pendientes porque aún no responde (NS en Cloudflare, sin registro del apex al momento de la consulta).
+
+**Documentación:**
+- ADR-096 y ADR-097;
+- RC-37;
+- seguridad 3.1 y 3.3;
+- arquitectura inicial (correo);
+- diseño de API 12.3;
+- infraestructura 9.1, 9.3, 9.10 y la nueva 9.11, con los pasos externos de Queues (`mentelyx-transversal` y su DLQ, binding `COLA_TRANSVERSAL`) y de Resend (subdominio `correo.mentelyx.org.pe`, registros DNS, clave `sending_access` y secreto `RESEND_API_KEY`).
+
+**Pendiente:**
+1. Terminar el enlace del dominio y comprobar `humo-e2e` y `flujos-despliegue-e2e --sin-ia` contra `https://mentelyx.org.pe`.
+2. Autorización para integrar en `main`; Workers Builds desplegaría ambos Workers.
+3. Verificación DNS del dominio de Resend y nueva clave restringida.
+4. Implementar el puerto y el adaptador de correo, el consumidor de la cola y los flujos de RF-02. Requiere autorización: no entra en la versión del 04/12.
+
+### 32.1. Revisión del dominio y ruta sobrante (02/12/2026)
+
+- **Ruta de Workers sobrante:** la ruta `mentelyx.org.pe` → `mentelyx-web` no tenía registro DNS. Se eliminó por la API, la única acción externa de esta revisión, con comprobación previa de que era la única ruta de la zona.
+- **`www.mentelyx.org.pe`:** dominio personalizado activo, 200 en `/` y en `/api/v1/salud`.
+- **Apex:** 530.
+- **workers.dev:** 200 y habilitado.
+- **`frontend/wrangler.jsonc`:** ahora declara apex y `www`. El despliegue de Wrangler reemplaza los dominios del Worker por los del archivo, comprobado en el código de Wrangler 4.166.
+- **Token de Workers Builds:** no se pudo leer con OAuth (403); queda la verificación en el panel.
+- No se publicó nada. Secuencia propuesta: infraestructura, sección 9.10.
+
+## 33. Inicio por nivel, envío automático de la primera pregunta y barra lateral (02/12/2026, Claude Code; cambios locales, fuera de la integración del dominio)
+
+Ajustes pedidos por el propietario. Ninguno cambia contratos de la API, Neon ni el alcance de ADR-093. No se publicó nada.
+
+- **Primera pregunta sin un segundo clic.** Al pulsar Enter en Inicio se crea el tema y la primera consulta se envía sola al abrir la pizarra. Mientras llega la respuesta, la pizarra muestra «Preparando tu explicación…» y se puede cancelar.
+  - La consulta se envía una sola vez por tema, con una marca en `sessionStorage`. Volver atrás, recargar o abrir un enlace guardado con `?pregunta=` no la repite.
+  - La pregunta empieza por las palabras de la persona y no repite «explícamelo».
+  - El título del bloque y de la sesión muestra solo el tema, sin la instrucción añadida por Inicio, con `tituloDePregunta` en `features/bloques`. La pregunta completa se conserva en el contenido del bloque. El servidor sigue titulando la sesión con los primeros 80 caracteres del primer mensaje; la limpieza es solo de presentación.
+  - Archivos: `espacio-estudio.tsx`, `espacios/[id]/page.tsx`, `primera-pregunta.ts` y `bloques/tutor.ts`.
+- **Barra lateral.** «Nueva conversación» pasa al grupo Principal, justo debajo de Inicio (`marco-app.tsx`).
+- **Inicio según el nivel educativo (ADR-095).** Cada experiencia preparada declara los niveles a los que se dirige (`niveles` en `experiencias/tipos.ts`).
+  - Inicio muestra solo las recomendadas para el nivel de la cuenta, con `recomendadasPara` en `experiencias/catalogo.ts`.
+  - Los ejemplos sugeridos también dependen del nivel (`EJEMPLOS_POR_NIVEL` en `empezar-tema.tsx`): Primaria no recibe cálculo y Universitario no recibe la galería escolar.
+  - Una nota aclara que son ejemplos preparados por Mentelyx y que las pizarras de la persona son privadas.
+  - «Ver todo» mantiene el catálogo completo con la etiqueta «Para …», porque el nivel orienta y no restringe.
+  - En V1 no hay contenido publicado por otras personas: lo que aparece en «Explora y aprende» es contenido preparado por Mentelyx y rotulado como ejemplo.
+- **Fórmulas.** El despliegue del 03/12, 00:00 UTC, que incluye ee77026, ya muestra KaTeX con sus fuentes cargadas, comprobado con capturas. Si alguien ve LaTeX sin formato, se recomienda una recarga forzada (Ctrl+Mayús+R), porque suele ser una versión antigua en caché.
+- **Verificación.**
+  - `tsc` sin errores.
+  - Vitest unitarias + arquitectura: 26 archivos, 246/246 pruebas; las nuevas son `recomendadas.unit.test.ts` y `titulo-primera-pregunta.unit.test.ts`.
+  - ESLint sin errores en las áreas tocadas.
+  - Prueba manual en local con una cuenta sintética de Primaria y el Tutor NVIDIA local:
+    - envío automático;
+    - respuesta renderizada con fracciones en KaTeX;
+    - título limpio;
+    - sin reenvío al reabrir el enlace (11 consultas antes y después en el registro de la API).
+- **Pendiente.** Gitleaks y regresión antes de integrar en `main`, con autorización del propietario.
+
+## 34. Dominio raíz vinculado: comprobaciones sin desplegar (03/12/2026, Claude Code)
+
+El propietario vinculó `mentelyx.org.pe` como dominio personalizado de `mentelyx-web` desde el panel. No hubo despliegue ni push. Resultados completos en [infraestructura, sección 9.10](../../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md), «Comprobación del 03/12/2026».
+
+- **Versiones para revertir:**
+  - API `d40b7dac-2bb2-4cac-8df5-c8c95c4afda6` (anterior: `30fa0dcc-…`).
+  - Web `d5af5027-b548-4f00-9a8e-13ca89162dbf` (anterior: `86944f49-…`).
+- **Apex y `www`:** TLS 1.3 con certificado válido hasta 03/03/2027; `/`, `/auth/ingresar` y `/api/v1/salud` responden 200; cabeceras de seguridad presentes.
+- **Bloqueo esperado:** las mutaciones en el apex reciben 403 «Origen no permitido» porque la API activa aún no incluye el dominio en `AUTH_ORIGENES`. El cambio ya está preparado en `backend/wrangler.jsonc` y espera la autorización de publicación.
+  - E2E en el apex, sin IA: 8 aprobados, 11 fallidos (todos por esa causa), 3 omitidos.
+  - Línea base en workers.dev: 21/21 aprobados.
+- **Pendientes del propietario:**
+  - `NEXT_PUBLIC_SITIO_URL` en Workers Builds: los enlaces canónicos y el sitemap siguen apuntando a workers.dev;
+  - *Always Use HTTPS*: el puerto 80 responde 200;
+  - la redirección `www` → apex;
+  - los permisos de los tokens de compilación.
+
+## 35. Registro e inicio de sesión en el dominio: diagnóstico, colas y preparación de la integración (03/12/2026, Claude Code)
+
+El propietario informó que `https://mentelyx.org.pe` carga, pero no permite registrarse ni iniciar sesión. Detalle completo en [infraestructura, sección 9.10](../../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md), «Diagnóstico del registro y del inicio de sesión en el dominio (03/12/2026)».
+
+- **Causa.** La API activa (`d40b7dac-…`) tiene `AUTH_URL` y `AUTH_ORIGENES` solo con workers.dev.
+  - `verificarOrigen` responde 403 «Origen no permitido» a toda mutación que llega con `Origin: https://mentelyx.org.pe`, antes del CSRF y de Better Auth.
+  - No son la causa: el CSRF, las cookies `__Host-`/`__Secure-`, Better Auth, el DNS, el TLS ni `NEXT_PUBLIC_SITIO_URL`.
+- **Corrección preparada (sin desplegar).** En `backend/wrangler.jsonc`, `env.demostracion`:
+  - `AUTH_URL = https://mentelyx.org.pe`;
+  - `AUTH_ORIGENES` = el dominio y `https://mentelyx-web.roberamqui.workers.dev`, que queda como respaldo.
+  - Tipos regenerados en `worker-configuration.d.ts`.
+  - No se desactiva ninguna defensa.
+- **Comprobación local de esa configuración.** API en el puerto 8794 con `ENTORNO=staging`, PostgreSQL de Docker y una cuenta sintética `@ejemplo.test`:
+  - apex: registro 201, inicio de sesión 200 con `__Secure-mentelyx.session_token`, sesión 200, cierre 200;
+  - workers.dev: inicio de sesión 200;
+  - `www` y un origen ajeno: 403, como se espera. `www` necesita la redirección a apex.
+- **Colas creadas por el propietario.** `mentelyx-transversal` (`e5801265886b465a95fbdf9bea308ddf`) y `mentelyx-transversal-dlq` (`cbae52182fec430b9ccf126dab4e8996`):
+  - jurisdicción global, retención de 4 días;
+  - 0 productores y 0 consumidores;
+  - sin *bindings* a propósito: no entran en este despliegue. Ver [infraestructura, sección 9.11](../../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md).
+- **Auditoría.** [Auditoría de la arquitectura implementada](../../05-evaluacion-arquitectonica/05-auditoria-de-la-arquitectura-implementada.md), con fecha 03/12/2026.
+- **Regresión (03/12/2026)** sobre la copia de trabajo:
+
+  | Paso | Resultado |
+  |---|---|
+  | `tsc` | sin errores |
+  | ESLint | sin errores |
+  | Vitest unitarias + arquitectura | aprobadas |
+  | Jest con cobertura | aprobada |
+  | Migraciones locales | aplicadas |
+  | Integración | 72/72 |
+  | Workers (`workerd`) | 5/5 |
+  | `wrangler deploy --env demostracion --dry-run` | correcto |
+
+  - En la primera pasada fallaron 2 pruebas de Redis (integración 71/72 y workers 4/5): Docker no pudo publicar Redis en el puerto 56379, que Windows reserva (rango excluido 56304–56403).
+  - Se levantó Redis sin publicar ese puerto, con un *override* temporal fuera del repositorio, y ambas suites pasaron completas.
+  - Observación: con Redis inalcanzable, la prueba de Redis obtuvo `Retry-After: 61` y espera como máximo 60. No afecta a la demostración, que no tiene secretos de Upstash y usa el límite SQL, pero queda anotado.
+- **Gitleaks 8.30.1.** 88 hallazgos en el directorio, todos en archivos ignorados por git (`.dev.vars*`, `.secretos`, `.next`, `.open-next`, `.wrangler`, `dist`). Ninguno en los archivos que entran en la integración.
+- **Integración preparada (no ejecutada).** Dos commits sobre `origin/main` (`ee77026`), sin cambiar de rama ni tocar la copia de trabajo:
+  1. Re-aplicar 96d6603 (flujos E2E, siembra segura, guion). El registro de continuidad se fusiona a tres vías, con el párrafo del compañero primero.
+  2. Dominio: `backend/wrangler.jsonc`, `worker-configuration.d.ts`, ADR-096, ADR-097, RC-37, seguridad, API 12.3, infraestructura 9.10 y 9.11, la auditoría y las evidencias E2E del 03/12.
+  - Fuera de la integración:
+    - `frontend/wrangler.jsonc` (rutas): los dominios ya existen en el panel y un despliegue sin rutas los conserva;
+    - los cambios de experiencia de la sección 33;
+    - la cobertura HTML regenerada;
+    - `marca/generado/`;
+    - Redis, Resend y los *bindings* de colas.
+  - Despliegue: la versión activa de la API se subió 71 s después de ee77026, que no tocaba el backend. Eso indica que Workers Builds despliega ambos Workers al publicar en `main`; es una inferencia que el propietario debe confirmar en el panel. Si no fuera así: `npx wrangler deploy --env demostracion` desde `backend/`, con el mismo commit.
+  - Revertir: `npx wrangler versions deploy d40b7dac-2bb2-4cac-8df5-c8c95c4afda6@100% --env demostracion` desde `backend/`.
+- **Pendiente.**
+  - Del propietario: `NEXT_PUBLIC_SITIO_URL = https://mentelyx.org.pe` en Workers Builds antes del push, la redirección `www` → apex y *Always Use HTTPS*.
+  - Autorización del push a `main`.
+  - Después del despliegue: `node scripts/flujos-despliegue-e2e.mjs` contra el apex y contra workers.dev.

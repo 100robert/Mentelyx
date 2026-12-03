@@ -1034,7 +1034,7 @@ Las rutas actuales `/preparacion/*` pueden mantenerse como alias de la preparaci
 
 | Necesidad | Estado | Contrato requerido |
 |---|---|---|
-| Recuperar y restablecer la contraseña | No disponible: Better Auth tiene `emailAndPassword` sin `sendResetPassword` ni proveedor de correo | `POST /auth/contrasena/solicitud { correo }` → `202` siempre, sin revelar si la cuenta existe; `POST /auth/contrasena/restablecimiento { token, contrasena }`; proveedor de correo y plantillas |
+| Recuperar y restablecer la contraseña | No disponible: Better Auth tiene `emailAndPassword` sin `sendResetPassword` ni proveedor de correo | `POST /auth/contrasena/solicitud { correo }` → `202` siempre, sin revelar si la cuenta existe; `POST /auth/contrasena/restablecimiento { token, contrasena }`; plantillas y el adaptador de correo (proveedor seleccionado: Resend, ADR-096) |
 | Verificar el correo | No disponible | `POST /auth/verificacion/reenvio` y el enlace de verificación; `GET /auth/sesion` debería incluir `correoVerificado` |
 | Datos de la cuenta | `GET /auth/sesion` devuelve `usuarioId` y `expiraEn` | Añadir `nombre` y `correo` (o `GET /cuenta/me`) para la cabecera y la configuración |
 | Intención de entrada | Se resuelve en el frontend con `?objetivo=aprendizaje\|examen` y `?siguiente=` validado (solo rutas internas en una lista permitida) | No requiere backend; no se guarda como atributo del usuario |

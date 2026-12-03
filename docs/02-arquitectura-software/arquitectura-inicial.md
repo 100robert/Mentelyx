@@ -102,7 +102,7 @@ flowchart TB
 | Grabados | Archivos de pruebas | Bunny Stream, candidato sujeto a piloto en Perú (ADR-014); permisos y grabación bajo consentimiento |
 | IA | Proveedores simulados o llamadas medidas | Workers AI con DeepSeek V4.1 Flash, Gemma 4 26B A4B, BGE-M3 y FLUX.2 Klein (ADR-077); BYOK para adultos elegibles; presupuestos de consumo |
 | Pagos | Adaptador simulado | CulqiOnline (ADR-082), sin contratar |
-| Correo | Simulado | Resend como referencia (IM, sección 18) |
+| Correo | Simulado | Resend, proveedor seleccionado en plan gratuito (ADR-096); envío por la cola `mentelyx-transversal` |
 
 ## 5. Flujos prioritarios
 
