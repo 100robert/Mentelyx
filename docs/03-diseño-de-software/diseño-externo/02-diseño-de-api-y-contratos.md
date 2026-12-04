@@ -428,6 +428,19 @@ Todos los mensajes publicados a **Cloudflare Queues** transportan únicamente id
 
 ---
 
+### 3.2. Incremento Queues para las fuentes privadas de V1 (03/12/2026)
+
+Alcance solicitado por el propietario: conectar el Outbox/Inbox existente de M2 → M6 con las dos colas ya creadas. En este incremento, `COLA_TRANSVERSAL` publica en `mentelyx-transversal` el contrato **existente** `EventoPublicado = { id, tipo: 'FuenteRegistrada', payload }`; `payload` se valida con `FuenteRegistrada` de `packages/contratos/src/espacios.ts` (`contentId`, `version`, `propietarioId`, `espacioId`, `titulo`, `formato`). No viajan texto de fuentes, binarios, credenciales ni tokens. El enrutamiento de RAG a `mentelyx-rag-indexing` sigue siendo el diseño de ampliación; este incremento no crea esa cola ni implementa los otros eventos de la tabla 3.1.
+
+- `id` es el UUID del Outbox SQL, nunca el identificador de transporte de Cloudflare. Se conserva al reintentar y reprocesar. El adaptador valida sin reordenar el payload, para conservar el hash de los Inbox históricos.
+- El relay solo marca `PUBLISHED` después de `send()` confirmado. Las filas se conservan. El cron `*/5 * * * *` recupera filas `PENDING`; conserva su política de publicación (5 intentos, lease 60 s, espera creciente), distinta de los **3 reintentos de consumo** de Queues.
+- M6 reclama `(source='M2', eventId)` en el Inbox antes de leer/embeber. El Inbox, índice y fragmentos se confirman en la misma transacción; una entrega concurrente espera y después devuelve `DUPLICADO`. El ACK se emite después del COMMIT. Un rollback permite reintentar; una llamada externa a embeddings que hubiera completado antes del fallo SQL podría repetirse.
+- Fallos transitorios: 5/30/120 s + jitter de hasta 20 %, respetando `retryAfter` en segundos si está disponible, hasta el máximo de 12 h de la plataforma. Tras la cuarta entrega fallida, Cloudflare mueve el mensaje original a `mentelyx-transversal-dlq`.
+- Fallos definitivos (contrato, fuente inaccesible/inexistente, colisión de hash): envío directo mediante `COLA_TRANSVERSAL_DLQ` y ACK solo si ese envío termina. El registro de DLQ es `{ version: 1, codigo, eventId, evento? }`: `evento` se conserva únicamente si pasa el contrato; nunca se copian excepciones ni cuerpos inválidos. No existe garantía exactly-once para la inserción en DLQ si se pierde el ACK.
+- La indexación conserva BGE-M3 de 1024 dimensiones y la degradación léxica. No interviene Redis en la idempotencia. El consumidor trabaja secuencialmente dentro de cada lote; la concurrencia entre invocaciones la resuelve PostgreSQL.
+
+Configuración, recuperación manual y despliegue pendiente: [infraestructura, sección 9.11](../../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md). Pruebas: `backend/src/shared/colas/tests/transversal.unit.test.ts`, `backend/src/tests/colas.integration.test.ts` y `backend/tests-workers/colas.test.ts`.
+
 ## 4. DTO principales
 
 ### 4.1. Envoltorio común

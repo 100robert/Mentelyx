@@ -6,3 +6,13 @@ AUTH_SECRET=cambiar-por-un-valor-local-de-al-menos-32-caracteres
 # NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1    (valor por defecto)
 # NVIDIA_MODELO=<proveedor>/<modelo>                     (por defecto moonshotai/kimi-k3.1-pro)
 # NVIDIA_TIMEOUT_MS=90000                                 (entre 5000 y 120000)
+
+# Pagos con Culqi en modo de PRUEBA (ADR-098). Solo llaves de prueba: una llave LIVE deshabilita los pagos.
+# Las llaves reales viven en backend/.secretos/culqui.env (fuera de Git); las pruebas las cargan con
+# `node scripts/con-secretos-culqi.mjs <comando>` sin copiarlas aquí.
+# PAGOS_MODO=test
+# CULQI_LLAVE_PUBLICA=pk_test_xxxxxxxxxxxxxxxx
+# CULQI_LLAVE_SECRETA=sk_test_xxxxxxxxxxxxxxxx
+# Opcional: autenticación Basic del webhook (la clave, de 16 caracteres o más)
+# CULQI_WEBHOOK_USUARIO=
+# CULQI_WEBHOOK_CLAVE=

@@ -8,6 +8,18 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
+        // Solo pruebas: Miniflare descarta mensajes de colas sin consumidor local. Captura la DLQ para verificarla.
+        serviceBindings: { DLQ_OBSERVADOR: 'dlq-observador' },
+        workers: [{
+          name: 'dlq-observador',
+          compatibilityDate: '2026-11-20',
+          modules: true,
+          script: `const recibidos = []; export default {
+            async queue(batch) { for (const m of batch.messages) { recibidos.push(m.body); m.ack(); } },
+            async fetch() { return Response.json(recibidos); }
+          };`,
+          queueConsumers: { 'mentelyx-transversal-dlq': { maxBatchSize: 1, maxBatchTimeout: 0 } },
+        }],
         bindings: {
           ENTORNO: 'ci',
           AUTH_URL: 'http://localhost',

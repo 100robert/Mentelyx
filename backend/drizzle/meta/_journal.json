@@ -71,6 +71,13 @@
       "when": 1796222662534,
       "tag": "0009_perfil_academico",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796344187292,
+      "tag": "0010_compras_planes_culqi",
+      "breakpoints": true
     }
   ]
 }

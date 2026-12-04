@@ -5,6 +5,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   jsonb,
   numeric,
   pgSchema,
@@ -12,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -119,6 +121,52 @@ export const resourceLedgerEntries = m5Billing.table(
     check('rle_cantidad_ck', sql`${t.quantity} > 0`),
     check('rle_origen_ck', sql`${t.sourceModule} in ('M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7')`),
     check('rle_reintegro_original_ck', sql`${t.entryType} not in ('REINTEGRO', 'CONFIRMACION') or ${t.originalEntryId} is not null`),
+  ],
+);
+
+/**
+ * Compras de planes con Culqi (ADR-082; alcance V1, ADR-093). Nunca guarda datos de tarjeta: solo el id del cargo del
+ * proveedor. El monto se copia de `commercial_plan_versions` al registrar la compra (el cliente no lo envía).
+ * - `pp_usuario_clave_uq`: misma Idempotency-Key ⇒ misma compra (nunca un segundo cargo).
+ * - `pp_cargo_uq`: un cargo de Culqi solo puede activar una compra.
+ * - `pp_una_pendiente_uq`: como máximo una compra PENDIENTE por persona (protección contra cobros duplicados en paralelo).
+ */
+export const planPurchases = m5Billing.table(
+  'plan_purchases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull(),
+    productCode: text('product_code').notNull(),
+    policyVersion: text('policy_version').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('PEN'),
+    state: text('state').notNull().default('PENDIENTE'),
+    idempotencyKey: text('idempotency_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    provider: text('provider').notNull().default('CULQI'),
+    providerChargeId: text('provider_charge_id'),
+    message: text('message'),
+    periodStart: date('period_start'),
+    periodEnd: date('period_end'),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    createdAt: ahora('created_at'),
+    updatedAt: ahora('updated_at'),
+  },
+  (t) => [
+    unique('pp_usuario_clave_uq').on(t.userId, t.idempotencyKey),
+    unique('pp_cargo_uq').on(t.providerChargeId),
+    uniqueIndex('pp_una_pendiente_uq').on(t.userId).where(sql`state = 'PENDIENTE'`),
+    index('pp_usuario_creada_idx').on(t.userId, t.createdAt),
+    foreignKey({ columns: [t.productCode, t.policyVersion], foreignColumns: [commercialPlanVersions.productCode, commercialPlanVersions.policyVersion] }),
+    check('pp_producto_ck', sql`${t.productCode} in ('EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM')`),
+    check('pp_estado_ck', sql`${t.state} in ('PENDIENTE', 'PAGADA', 'RECHAZADA', 'REQUIERE_AUTENTICACION', 'ERROR')`),
+    check('pp_monto_ck', sql`${t.amountCents} > 0`),
+    check('pp_moneda_ck', sql`${t.currency} = 'PEN'`),
+    check('pp_proveedor_ck', sql`${t.provider} = 'CULQI'`),
+    check(
+      'pp_pagada_ck',
+      sql`${t.state} <> 'PAGADA' or (${t.providerChargeId} is not null and ${t.paidAt} is not null and ${t.periodStart} is not null and ${t.periodEnd} > ${t.periodStart})`,
+    ),
   ],
 );
 

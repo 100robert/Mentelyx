@@ -7,8 +7,15 @@ import { aiUsageRecords } from './schema';
 /** Orquestación, sección 10.5: 6 consultas por minuto por usuario. */
 export const LIMITE_CONSULTAS_POR_MINUTO = 6;
 const VENTANA_SEG = 60;
+const TIMEOUT_UPSTASH_MS = 200;
+const SCRIPT_LIMITE = "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]); end; return n";
 
 const segundosRestantes = (ahora: Date) => VENTANA_SEG - (Math.floor(ahora.getTime() / 1000) % VENTANA_SEG);
+
+export const calcularRetryAfterSql = (primera: string, ahora: Date) => {
+  const transcurrido = Math.max(0, Math.floor((ahora.getTime() - new Date(primera).getTime()) / 1000));
+  return Math.max(1, VENTANA_SEG - transcurrido);
+};
 
 /**
  * Respaldo SQL (API-08, EQ-29: «rate limit por consulta SQL de respaldo»): cuenta las consultas ADMITIDAS del usuario
@@ -26,16 +33,15 @@ export class SqlLimiteTasa implements LimiteTasaPort {
       .from(aiUsageRecords)
       .where(and(eq(aiUsageRecords.userId, actorId), sql`${aiUsageRecords.createdAt} > ${ahora.toISOString()}::timestamptz - make_interval(secs => ${VENTANA_SEG})`));
     if ((f?.n ?? 0) < this.limite) return { permitido: true as const };
-    const transcurrido = f?.primera ? Math.floor((ahora.getTime() - new Date(f.primera).getTime()) / 1000) : 0;
-    return { permitido: false as const, reintentarEnSeg: Math.max(1, VENTANA_SEG - transcurrido) };
+    return { permitido: false as const, reintentarEnSeg: calcularRetryAfterSql(f?.primera ?? ahora.toISOString(), ahora) };
   }
 }
 
 /**
- * Límite de tasa en Redis por la API REST de Upstash (ADR-012; persistencia, sección 5). Ventana fija de 60 s con
- * `INCR` + `EXPIRE` en una transacción `multi-exec` (atómica con TTL, nunca GET+SET). La clave lleva entorno, versión
- * de política y un HMAC del actor (persistencia, sección 5: sin identificadores en claro). Si Redis falla o tarda,
- * se usa el respaldo SQL; ningún recurso de plan se decide aquí.
+ * Límite de tasa en Redis por la API REST de Upstash (ADR-012; persistencia, sección 9.3). Ventana fija de 60 s con
+ * `INCR` + `PEXPIRE` en un script `EVAL` atómico, nunca GET+SET. La clave lleva entorno, versión de política y un HMAC
+ * del actor (sin identificadores en claro). Si Redis falla o tarda, se usa el respaldo SQL; ningún recurso de plan se
+ * decide aquí.
  */
 export class RedisLimiteTasa implements LimiteTasaPort {
   private claveHmac: Promise<CryptoKey> | undefined;
@@ -55,19 +61,16 @@ export class RedisLimiteTasa implements LimiteTasaPort {
     const ventana = Math.floor(ahora.getTime() / 1000 / VENTANA_SEG);
     try {
       const clave = `rl:${this.cfg.entorno}:v1:usr:${await this.actorCifrado(actorId)}:tutor.consulta:${ventana}`;
-      const r = await fetch(`${this.cfg.url.replace(/\/$/, '')}/multi-exec`, {
+      const r = await fetch(this.cfg.url.replace(/\/$/, ''), {
         method: 'POST',
         headers: { authorization: `Bearer ${this.cfg.token}`, 'content-type': 'application/json' },
-        body: JSON.stringify([
-          ['INCR', clave],
-          ['EXPIRE', clave, String(VENTANA_SEG + 1)],
-        ]),
-        signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 1500),
+        body: JSON.stringify(['EVAL', SCRIPT_LIMITE, '1', clave, String(VENTANA_SEG * 1000)]),
+        signal: AbortSignal.timeout(TIMEOUT_UPSTASH_MS),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const [incr] = (await r.json()) as Array<{ result?: unknown; error?: string }>;
-      const n = Number(incr?.result);
-      if (!Number.isInteger(n)) throw new Error(incr?.error ?? 'respuesta inesperada');
+      const resultado = (await r.json()) as { result?: unknown; error?: string };
+      const n = Number(resultado.result);
+      if (!Number.isInteger(n)) throw new Error(resultado.error ?? 'respuesta inesperada');
       return n > (this.cfg.limite ?? LIMITE_CONSULTAS_POR_MINUTO) ? { permitido: false as const, reintentarEnSeg: segundosRestantes(ahora) } : { permitido: true as const };
     } catch (e) {
       registrar('warn', 'limite_tasa.redis_no_disponible', { tipo: e instanceof Error ? e.name : typeof e });

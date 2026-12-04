@@ -6,3 +6,4 @@ export * from './espacios';
 export * from './tutor';
 export * from './contrasena';
 export * from './perfil-academico';
+export * from './pagos';

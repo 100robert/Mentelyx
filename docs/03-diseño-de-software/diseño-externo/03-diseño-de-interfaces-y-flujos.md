@@ -906,6 +906,11 @@ El espacio educativo de temas, sesiones, experiencias y estudio por tema de exam
 
 El intento no cambia y queda en la pregunta guardada. Mentelyx no interpreta la escritura a mano.
 
+**Pizarra compacta (03/12/2026, a pedido del propietario):**
+- Bajo el campo del Tutor no hay texto informativo. Las fuentes, las consultas que quedan y quién respondió (incluido el aviso de demostración) están en el panel Conversación.
+- Acciones rápidas más pequeñas y sin «Desde cero». En el móvil se abren desde el botón «Ayuda del Tutor», junto al «+».
+- Herramientas tras el botón «Herramientas»: plegadas al abrir en el móvil, abiertas en la computadora, con un botón para ocultarlas al principio de la barra. Los atajos de teclado funcionan con la barra plegada.
+
 **Desplazamiento:**
 - La rueda desplaza la pizarra; Ctrl + rueda o dos dedos acercan y alejan.
 - Clic derecho o central sostenido y arrastrar mueve la pizarra en cualquier dirección.

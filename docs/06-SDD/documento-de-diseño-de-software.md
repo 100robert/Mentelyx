@@ -152,7 +152,7 @@ I-0 se autorizó el 21/11/2026 y el propietario priorizó después el MVP vertic
 | Autenticación y CSRF M1 | Better Auth real, límite compartido y middleware Origin/token CSRF; EVI-027/028/038 | Pasada local: integración PostgreSQL 4/4, CSRF unitarias 7/7, Workers 5/5 y navegador. CI #5 volvió a pasar la suite de autenticación 4/4 |
 | Autorización por recurso | M2 y M6 (propietario en cada consulta; 404 para recursos ajenos) | Pasada en integración local el 25/11/2026: MVP vertical 22/22; denegación entre cuentas con 404. El alcance completo de roles/edad sigue pendiente |
 | Presupuestos técnicos de M6 | `ai_budgets`, `ai_usage_records`; admisión atómica antes de invocar | Pasada en integración local el 25/11/2026: 429 sin invocar al proveedor y M5 libera la reserva; estados de fallo y límites operativos mantienen sus condiciones |
-| Límite de tasa y simultaneidad (sección 10.5) | `limite-tasa.adapters.ts` (Upstash REST con respaldo SQL); candado transaccional en la admisión | Pasada: 7.ª consulta del minuto → 429 con `Retry-After` en Node (Redis y respaldo SQL) y en workerd con Redis; 2 consultas concurrentes → una admitida |
+| Límite de tasa y simultaneidad (sección 10.5) | `limite-tasa.adapters.ts` (`POST /` con EVAL/PEXPIRE, timeout 200 ms y respaldo SQL); candado transaccional en la admisión | Unitarias 4/4. Upstash TEST: adaptador (diagnóstico con timeout 10 s) 6/12 admitidas concurrentemente, sin fallback; prueba directa, contadores 1–12 y TTL válido. Con timeout 200 ms, integración local degrada a SQL y conserva 6 × 200 + 429; una llamada directa local tardó 1,09 s. El emulador devuelve `QUEUED`/error para EVAL. Medición del límite 200 ms pendiente en Workers/región objetivo; el previo 7 × 200 no se reprodujo |
 | Tutor en Workers AI (ADR-077) | `workers-ai.adapter.ts`, `rutas-ia.ts` (versión `2026-11-20.1`), `prompts/tutor-sistema.ts`; binding `AI` solo en `env.demostracion` | Implementado y probado con un **binding simulado** (formato de Gemma 4, `usage`, timeout, códigos de rechazo). **Sin llamadas reales**: no hay cuenta de Cloudflare |
 | RAG híbrido BGE-M3 + texto (ADR-076) | `postgres-indice-rag.repository.ts` (KNN coseno + `ts_rank_cd`, RRF k = 60, τ = 0,40); degradación solo léxica | Pasada con **embeddings sintéticos deterministas** en pgvector real; BP-07 (Recall@8) y el plan con datos reales en Neon (PEND-RAG-01) **pendientes** |
 | Contrato OpenAPI 3.1 | `/api/v1/openapi.json`; `openapi-contrato.unit.test.ts` | Pasada: rutas implementadas = rutas documentadas; `Idempotency-Key` obligatoria documentada |
@@ -237,7 +237,7 @@ Las evidencias están en `docs/05-evaluacion-arquitectonica/evidencias/` (ver su
 **Desviaciones conocidas:**
 - La IA real en el despliegue no está verificada (no hay Worker publicado).
 - La conexión a PostgreSQL es por petición, sin un *pooler* propio. En carga es el cuello de botella observado (sección 26.3).
-- No hay Redis ni caché de datos de aplicación: está diseñado (ADR-012, RF-94) pero no implementado.
+- Redis se integra para el control efímero de tasa de M6, con respaldo SQL; caché de aplicación general (RF-94) sigue diseñada pero no implementada. Upstash cloud y producción pendientes.
 
 ### 26.2. Especificaciones de las funcionalidades implementadas
 
@@ -286,6 +286,7 @@ Formato común para cada especificación:
 **SDD-V1-04 · Temas y fuentes privadas (TXT, MD y texto de PDF)**
 - **Trazabilidad:** HU-73 · RF-101, RF-102 · EQ-32 · ADR-076, ADR-078. **Módulos:** M2 (registro) y M6 (indexación).
 - **Reglas:** hasta 200 KB de texto; el PDF se extrae en el navegador con PDF.js por página y el archivo no se sube; las páginas sin texto se avisan (sin OCR); se reserva `ALMACENAMIENTO_BYTES` de M5; evento `FuenteRegistrada` por outbox.
+- **Transporte asíncrono (incremento local, 03/12/2026; sin desplegar):** Outbox → `COLA_TRANSVERSAL` → `worker.queue()` → Inbox/indexación M6, con cron de recuperación, tres reintentos de consumo y DLQ. Contrato y deduplicación: [API §3.2](../03-diseño-de-software/diseño-externo/02-diseño-de-api-y-contratos.md#32-incremento-queues-para-las-fuentes-privadas-de-v1-03122026); configuración y operación: [infraestructura §9.11](../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md#911-cloudflare-queues-y-resend-pasos-externos-adr-008-adr-096-02122026). Trazabilidad adicional: ADR-008, ADR-017, ADR-042. No cambia el alcance del correo ni de pagos.
 - ***Endpoints*:** `POST /espacios`, `POST /espacios/{id}/fuentes` (con `Idempotency-Key`). **Persistencia:** PostgreSQL (`content_items`, `rag_document_chunks`) y R2.
 - **CA:** el Tutor cita la fuente propia; otra cuenta no puede usarla (404).
 - **Pruebas:** integración (PDF citado y aislamiento).

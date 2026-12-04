@@ -14,11 +14,12 @@ type FilaBusqueda = { id: string; document_id: string; version: number; titulo: 
 export class PostgresIndiceRag implements IndiceRagPort, IndexadorPort {
   constructor(private readonly db: BdDrizzle) {}
 
-  async indexarUnaVez(e: Parameters<IndexadorPort['indexarUnaVez']>[0]) {
-    const conVector = e.embeddingModel === 'bge-m3';
-    if (conVector && e.fragmentos.some((f) => !f.embedding)) throw new Error('Índice bge-m3 con fragmentos sin vector');
+  async indexarUnaVez(evento: Parameters<IndexadorPort['indexarUnaVez']>[0], preparar: Parameters<IndexadorPort['indexarUnaVez']>[1]) {
     return this.db.transaction((tx) =>
-      procesarUnaVez(tx, TABLAS_MENSAJERIA, { source: e.source, eventId: e.eventId, payload: e.payload }, async () => {
+      procesarUnaVez(tx, TABLAS_MENSAJERIA, evento, async () => {
+        const e = await preparar();
+        const conVector = e.embeddingModel === 'bge-m3';
+        if (conVector && e.fragmentos.some((f) => !f.embedding)) throw new Error('Índice bge-m3 con fragmentos sin vector');
         const [indice] = await tx
           .insert(ragIndexDocuments)
           .values({

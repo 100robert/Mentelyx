@@ -32,16 +32,20 @@ export async function publicarPendientes(
   for (const e of reclamados.rows) {
     try {
       await entregar({ id: e.id, tipo: e.event_type, payload: e.payload });
-      await db.execute(sql`update ${t} set status = 'PUBLISHED', published_at = now() where id = ${e.id}`);
-      publicados++;
+      // Fencing: un publicador lento no puede cerrar ni reabrir el lease que otro relay ya recuperó.
+      const cerrado = await db.execute(sql`update ${t} set status = 'PUBLISHED', published_at = now()
+        where id = ${e.id} and status = 'PENDING' and attempts = ${e.attempts} returning id`);
+      publicados += cerrado.rows.length;
     } catch (error) {
       fallidos++;
       const muerto = e.attempts >= maxIntentos;
-      await db.execute(
+      const actualizado = await db.execute(
         muerto
-          ? sql`update ${t} set status = 'DEAD' where id = ${e.id}`
-          : sql`update ${t} set next_retry_at = now() + make_interval(secs => ${Math.min(3600, 2 ** e.attempts * 15)}) where id = ${e.id}`,
+          ? sql`update ${t} set status = 'DEAD' where id = ${e.id} and status = 'PENDING' and attempts = ${e.attempts} returning id`
+          : sql`update ${t} set next_retry_at = now() + make_interval(secs => ${Math.min(3600, 2 ** e.attempts * 15)})
+              where id = ${e.id} and status = 'PENDING' and attempts = ${e.attempts} returning id`,
       );
+      if (actualizado.rows.length === 0) continue;
       registrar(muerto ? 'error' : 'warn', 'outbox.entrega_fallida', { modulo: opciones.modulo, tipo: e.event_type, resultado: muerto ? 'DEAD' : 'REINTENTO', codigo: error instanceof Error ? error.name : 'desconocido' });
     }
   }

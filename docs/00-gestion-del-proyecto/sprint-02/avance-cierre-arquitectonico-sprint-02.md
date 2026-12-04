@@ -1883,4 +1883,148 @@ El propietario autorizó el push a `main` y completó la configuración externa:
   - Evidencias: `flujos-evaluaciones-2026-12-03-{apex,workersdev}.json`.
   - En la primera ejecución, un paso del script falló por una suposición del propio script: esperaba una carpeta de Exámenes por omisión, pero las cuentas nuevas no tienen ninguna y `carpetaId` es opcional. Se corrigió el script, no el producto.
 - **Datos.** Solo cuentas sintéticas `@ejemplo.test` en la base del entorno de demostración. Neon production no se tocó.
-- **Experiencia de usuario (sección 33).** Se integra a continuación en un commit separado, para poder revertirlo por sí solo. Su verificación tras el despliegue se registra al cerrarla.
+- **Experiencia de usuario (sección 33).** Se integró en un commit separado, `510785c..d103ac2`, para poder revertirla por sí sola. Gitleaks: sin hallazgos.
+  - Workers Builds desplegó la API `56129dac-98d1-4896-b3e4-1cb5b620ed6b` y la web `6251135a-a694-45a7-b050-fde39333fdde`.
+  - Versiones para revertir solo este cambio: API `d109a0f5-…` y web `82cece46-…`.
+  - E2E con IA: 21/21 en el apex y en workers.dev. E2E de evaluaciones: 9/9 en ambos. Evidencias: `*-experiencia.json`.
+  - Prueba en el navegador sobre `https://mentelyx.org.pe`, con una cuenta sintética:
+    - registro por pasos desde el formulario (el validador rechazó, como corresponde, una contraseña que contenía parte del correo);
+    - Inicio con ejemplos «para Secundaria» y «Nueva conversación» bajo Inicio;
+    - «La fotosíntesis»: la primera consulta se envió sola, el bloque se titula «Tu pregunta: La fotosíntesis» sin la instrucción y las fórmulas se renderizan con KaTeX;
+    - al recargar no se reenvió (2 mensajes y 59 consultas, igual que antes);
+    - `www` → apex con la sesión activa;
+    - cierre de sesión que vuelve a la portada;
+    - inicio de sesión desde el formulario, con el tema en «Temas recientes».
+  - Este último registro queda en la copia de trabajo para el próximo commit autorizado: publicarlo ahora dispararía otro despliegue idéntico.
+
+## 37. Pagos con Culqi en modo TEST (03/12/2026, Claude Code; rama `feature/pagos-culqi-test`, sin desplegar)
+
+**Pedido del propietario:** integrar Culqi en modo TEST en M5 (ADR-082, ADR-093), con precio validado en el backend, idempotencia, activación del plan solo tras verificar el pago y webhook. Sin llaves LIVE, sin cobros reales, sin tocar Neon production y sin Resend. Decisión registrada como **ADR-098**.
+
+**Planes de M5 informados al propietario** (versión `piloto-2026-11-20`, PEN, mensuales; migración 0001):
+
+| Plan | Precio | Generales | Técnicas | Razonamiento | Evaluaciones | Ilustraciones | Almacenamiento |
+|---|---|---|---|---|---|---|---|
+| Estándar (`EST_ESTANDAR`) | S/ 39.90 | 250 | 100 | 20 | 10 | 10 | 2 GB |
+| Plus (`EST_PLUS`) | S/ 59.90 | 450 | 200 | 50 | 20 | 25 | 5 GB |
+| Premium (`EST_PREMIUM`) | S/ 89.90 | 750 | 350 | 100 | 40 | 50 | 10 GB |
+
+El plan Gratuito (S/ 0) no se compra. Los planes docentes quedan fuera de V1 (ADR-093).
+
+**Implementado:**
+- **Contratos:** `packages/contratos/src/pagos.ts`.
+- **Dominio:**
+  - `compra-plan.ts` reúne las reglas: céntimos sin coma flotante, fin del periodo y correspondencia cargo-compra.
+  - `pasarela-pagos.port.ts` define los puertos.
+- **Casos de uso:** `compras-plan.use-cases.ts`.
+- **Adaptador:** `culqi-pasarela.adapter.ts` usa `fetch`, rechaza cualquier llave que no sea `sk_test_` y trata la red y los 5xx como INCIERTOS.
+- **Repositorio:** `postgres-compras-plan.repository.ts`, con bloqueo por persona y activación transaccional.
+- **Controlador:** `pagos.controller.ts`.
+- **Migración 0010:** crea `plan_purchases`.
+- **Correo de la sesión:** se obtiene con la API pública de M1 `correoDeSesion`.
+- **Frontend:** página `/configuracion/plan` con Culqi Checkout Custom y un aviso de modo de prueba. Lleva una CSP propia limitada a esa ruta (`https://*.culqi.com`). Se enlaza desde Configuración solo si los pagos están habilitados.
+- **`asegurarPlanGratuito`:** el periodo gratuito empieza donde terminó uno pagado dentro del mismo mes, para no chocar con `rb_periodos_sin_solape_ex`.
+
+**Rutas:**
+- `GET /api/v1/pagos/configuracion`
+- `POST /api/v1/pagos/compras` (sesión, Origin, CSRF e Idempotency-Key; el cuerpo es `{producto, token}`)
+- `GET /api/v1/pagos/compras/{id}`
+- `POST /api/v1/webhooks/culqi`: va antes de Origin/CSRF y vuelve a consultar el cargo a Culqi.
+
+**Variables:**
+- `PAGOS_MODO` (`deshabilitado` o `test`).
+- `CULQI_LLAVE_PUBLICA` (var).
+- `CULQI_LLAVE_SECRETA` (secreto).
+- Opcionales: `CULQI_WEBHOOK_USUARIO` y `CULQI_WEBHOOK_CLAVE` (secretos).
+
+Las llaves RSA no hacen falta: la tarjeta se tokeniza en el navegador.
+
+**Resultados reales:**
+- Unitarias y arquitectura: 27 archivos, 254/254.
+- Integración: 9 archivos, 82/82. Incluye 10 pruebas de compra con la pasarela de prueba:
+  - éxito con reintento idempotente;
+  - Idempotency-Key reutilizada → 422;
+  - segunda compra en el periodo pagado → 400 `PLAN_DE_PAGO_VIGENTE`;
+  - rechazo;
+  - 3DS sin cobro;
+  - monto del cliente rechazado;
+  - tres compras simultáneas → un solo cargo;
+  - respuesta incierta → PENDIENTE y confirmación por webhook;
+  - evento falso ignorado;
+  - cargo con otro monto → ERROR sin activar;
+  - Basic del webhook.
+- Runtime de Workers: 5/5.
+- `tsc` del backend y del frontend, y ESLint: sin errores.
+- Gitleaks sobre los archivos cambiados: sin hallazgos. Las llaves ficticias de las pruebas se arman en tiempo de ejecución.
+- La migración 0010 se aplicó solo al PostgreSQL local de Docker.
+
+**Pruebas reales contra Culqi TEST** (03/12/2026, noche):
+- **Credenciales:** `backend/.secretos/culqui.env`, excluido de Git (`.gitignore`: `.secretos/`) y sin archivos rastreados. Se cargan con `scripts/con-secretos-culqi.mjs`, que:
+  - acepta solo `PAGOS_MODO` y `CULQI_*`;
+  - rechaza llaves que no sean de prueba;
+  - quita `DATABASE_URL` para usar solo el PostgreSQL local;
+  - no escribe copias ni imprime valores.
+- **Resultado:** `compras-plan-culqi-real.integration.test.ts`, 5/5. Evidencia sin secretos en `docs/05-evaluacion-arquitectonica/evidencias/pagos/culqi-test-2026-12-04.json`.
+  - Exitoso (4111…): `PAGADA`, cargo verificado con `GET /v2/charges/{id}` y plan Estándar activo (6,1 s).
+  - Misma Idempotency-Key: misma compra, sin otro cargo (263 ms).
+  - Otra clave en el periodo pagado: 400 `PLAN_DE_PAGO_VIGENTE`.
+  - Fondos insuficientes: `RECHAZADA`, con el mensaje del emisor.
+  - Token reutilizado: Culqi lo deniega → `ERROR`, sin activar nada.
+  - Webhook con un cargo real y el evento en la forma documentada: compra PENDIENTE → `PAGADA` y plan Premium. El evento repetido no tiene efecto.
+- **Hallazgo y corrección:** el rechazo real llega como HTTP 400 con `type: "operacion_denegada"`, `decline_code` y `charge_id`, no como `card_error`. El adaptador lo clasificaba como ERROR; ahora lo clasifica como RECHAZADA (prueba unitaria con la forma real).
+- **Checkout Custom en el navegador:** Chrome, con playwright-core instalado fuera del proyecto, en un arnés con la misma CSP de `/configuracion/plan` y la misma configuración de `CompraPlan`.
+  - El formulario se abre en un iframe de `checkoutview.culqi.com`, sin violaciones de CSP ni errores de consola.
+  - Las tarjetas 4111… y 4000 0400… emitieron `tkn_test_`.
+  - Esos tokens del navegador, enviados al backend real: Plus `PAGADA` y Premium `RECHAZADA`.
+  - Se corrigió el botón, que repetía el monto («Pagar S/ 39.90 S/ 39.90»).
+  - La página `/configuracion/plan` dentro de Next.js no se probó en el navegador: el build de OpenNext falla en Windows (EPERM).
+- **Webhook, según la especificación OpenAPI oficial (`apidocs.culqi.com/apiculqi.yaml`):**
+  - Eventos de cargo: `charge.creation.succeeded` (configurar) y `charge.creation.failed` (opcional).
+  - Cuerpo: `{object:"event", id, type, creation_date, data}`, con `data` como texto JSON. En CulqiPanel: Eventos → Webhook → +Añadir.
+  - La documentación no ofrece firma ni autenticación. La seguridad descansa en volver a consultar el cargo con la llave secreta, como ya está implementado.
+- **Migración 0010:** MIG-04 OK (11 migraciones desde una base vacía, idempotente y sin deriva).
+- **Despliegue preparado:** `PAGOS_MODO: "deshabilitado"` explícito en `env.demostracion`. `wrangler deploy --dry-run --env demostracion` compila. No se aplicó en Neon ni se desplegó.
+- **Regresión:**
+  - Unitarias y arquitectura: 258/258.
+  - Integración: 81/82. La que falló es la de Redis de `mvp-vertical`, en archivos que Copilot está modificando; pasó al repetirla (22/22).
+  - Workers: 5/5.
+  - Gitleaks sobre los archivos de pagos: sin hallazgos.
+
+**Pendiente (no simulado como operativo):**
+- 3D Secure, renovaciones, cambios de plan, devoluciones, comprobantes y conciliación periódica.
+- Autenticación del webhook según la documentación de Culqi.
+- Nombres exactos de los eventos.
+- Despliegue y migración en Neon: requieren autorización.
+- Afiliación de producción.
+
+## 38. Redis para el límite de tasa de M6 (03/12/2026)
+
+- Implementación en la rama `feature/redis-integration` desde el checkout existente; no se creó un worktree adicional.
+- Upstash REST ejecuta `INCR` + `PEXPIRE` mediante `EVAL` atómico, con clave HMAC y TTL de 60 s; timeout 200 ms. Fallo/timeout degrada a SQL; cuotas de M5 permanecen autoritativas en PostgreSQL.
+- `Retry-After` SQL queda entre 1 y 60 s cuando `createdAt` supera por milisegundos el reloj de admisión.
+- No se añade Circuit Breaker: `worker.ts` crea infraestructura por petición; un breaker local no se comparte entre solicitudes y uno distribuido requeriría otro componente.
+- Pruebas unitarias 4/4. El adaptador ahora envía `EVAL` atómico al endpoint REST raíz (no a `/multi-exec`). En Upstash TEST, una prueba temporal del adaptador con timeout diagnóstico de 10 s admitió 6 de 12 llamadas concurrentes, rechazó 6 y no usó SQL; una prueba directa observó contadores únicos 1–12 y TTL válido. Con el timeout real de 200 ms, la integración local de la aplicación agotó el timeout en todas las llamadas y pasó por SQL, que mantuvo 6 × 200 + 429. Una petición directa aislada tardó 1,09 s; medir la meta de 200 ms requiere Workers en la región objetivo. El emulador local no valida EVAL (devuelve `QUEUED` o error). El fallo previo de 7 × 200 no se reprodujo. La prueba temporal se retiró; no se cargaron secretos remotos, desplegó ni modificó Neon production.
+
+## 39. Cloudflare Queues, Outbox/Inbox y DLQ (03/12/2026, Codex; sin desplegar)
+
+- **Implementado en `E:\Mentelyx`, rama abierta `feature/redis-integration`:** Outbox M2 → productor `COLA_TRANSVERSAL` → `worker.queue()` → Inbox e índice RAG M6. Se conserva el cron `*/5 * * * *`, el contrato `FuenteRegistrada` y el id SQL. ACK después de COMMIT; duplicados concurrentes no repiten lectura/embeddings. Tres reintentos de consumo (5/30/120 s + jitter) y DLQ nativa; errores definitivos usan el binding adicional `COLA_TRANSVERSAL_DLQ`. Se protegen los cierres del lease del relay con el número de intento.
+- **Trazabilidad:** ADR-008, ADR-017, ADR-042; SDD-V1-04 (HU-73, RF-101/RF-102, EQ-32). Contrato único en [API §3.2](../../03-diseño-de-software/diseño-externo/02-diseño-de-api-y-contratos.md#32-incremento-queues-para-las-fuentes-privadas-de-v1-03122026). [Infraestructura §9.11](../../02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md#911-cloudflare-queues-y-resend-pasos-externos-adr-008-adr-096-02122026) contiene configuración, comandos de despliegue y recuperación manual. Uso acotado de la cola transversal para las fuentes de V1; no se crean nuevas colas ni se sustituyen las colas especializadas del diseño de ampliación.
+- **Archivos de esta intervención (17):**
+  - Compartidos: `backend/src/app.ts` (solo puerto opcional `entregarEventos` y su selección), `backend/src/worker.ts` (productor, `queue()` y cierre de conexiones), `backend/wrangler.jsonc` (bloques `queues`, conservando variables ajenas), `backend/vitest.workers.config.ts` (observador DLQ solo local).
+  - Mensajería: `backend/src/shared/bd/relay.ts`, `backend/src/shared/colas/transversal.ts`, `backend/src/shared/colas/bindings.d.ts`.
+  - Indexación M6: `backend/src/modules/tutor-ia-rag/aplicacion/indexar-fuente.use-case.ts`, `backend/src/modules/tutor-ia-rag/dominio/tutor.ts` (solo `IndexadorPort`), `backend/src/modules/tutor-ia-rag/infraestructura/postgres-indice-rag.repository.ts`.
+  - Pruebas: `backend/src/shared/colas/tests/transversal.unit.test.ts`, `backend/src/tests/colas.integration.test.ts`, `backend/tests-workers/colas.test.ts`.
+  - Documentos: este registro, `docs/02-arquitectura-software/infraestructura-escalabilidad-y-recuperacion.md`, `docs/03-diseño-de-software/diseño-externo/02-diseño-de-api-y-contratos.md`, `docs/06-SDD/documento-de-diseño-de-software.md`.
+- **Verificaciones ejecutadas:** 15/15 unitarias, 11/11 integración y 3/3 workerd/Miniflare; TypeScript del backend, ESLint focalizado y `git diff --check` sin errores. Build Wrangler `--dry-run --env demostracion` exitoso, sin despliegue; conserva avisos de variables locales no heredadas y del adaptador `whatwg-url`. Pruebas SQL en una base temporal propia del PostgreSQL local, eliminada al terminar; embeddings sintéticos de 1024 dimensiones, no consumo de Workers AI real. El runtime comprobó el paso nativo a DLQ después de cuatro entregas; únicamente las esperas de reintento se aceleran en esa prueba. Las esperas reales se comprueban en las unitarias.
+- **Comandos de pruebas desde la raíz:** `node node_modules/vitest/vitest.mjs run --project unitarias backend/src/shared/colas/tests/transversal.unit.test.ts`; `node node_modules/vitest/vitest.mjs run --project integracion backend/src/tests/colas.integration.test.ts`; `node node_modules/typescript/bin/tsc -p backend/tsconfig.json`. Desde `backend/`: `node ../node_modules/vitest/vitest.mjs run --config vitest.workers.config.ts tests-workers/colas.test.ts` y `node node_modules/wrangler/bin/wrangler.js deploy --dry-run --env demostracion --outdir dist/queues`.
+- **Límites y siguiente paso:** integración remota y alertas operativas pendientes. Validar los cambios compartidos con Culqi/Redis y seguir §9.11 antes de cualquier publicación autorizada. No se modificaron adaptadores Culqi/Redis, autenticación ni frontend; no se implementó Resend. Sin cambios de dependencias ni migraciones propios, sin commit/push/despliegue y sin acceso a Neon production. La auditoría del 03/12 se conserva como fotografía del despliegue anterior.
+- **Corrección del modo de trabajo:** antes de la corrección del propietario se creó `E:\Mentelyx-queues` desde `origin/main` y se prepararon dependencias allí. No se editó código en ese worktree; su `git status --short` se verificó vacío. Se conserva sin borrar. Todos los cambios de esta intervención se hicieron después en el checkout original, con sus dependencias existentes.
+
+## 40. Coordinación de Culqi, Redis y Queues (04/12/2026; sin despliegue)
+
+- **Integración local verificada:** `corepack pnpm --filter @mentelyx/backend typecheck` pasó. Queues: 15/15 unitarias, 11/11 integración sobre PostgreSQL temporal local y 3/3 en Workerd/Miniflare. `wrangler deploy --dry-run --env demostracion` compiló sin desplegar. Permanecen dos avisos conocidos: las variables locales de base de datos no se heredan al entorno y el alias de `whatwg-url` tiene una exportación `default` ausente.
+- **Estado remoto de Queues:** existen `mentelyx-transversal` y `mentelyx-transversal-dlq`, pero cada una informa cero productores y consumidores. La última versión desplegada de `mentelyx-api` es `56129dac-98d1-4896-b3e4-1cb5b620ed6b` al 100%; el historial conserva también versiones anteriores (`d109a0f5-94e9-4c96-8a2d-d766791f1d3a`, `d40b7dac-2bb2-4cac-8df5-c8c95c4afda6`). No se cambió ni revirtió ninguna versión.
+- **Secretos remotos, solo nombres:** `wrangler secret list --env demostracion` muestra `AUTH_SECRET`, `DATABASE_URL` y `MONGODB_URL`; aún no muestra Culqi ni Upstash. No se leyeron sus valores ni se cargaron secretos.
+- **Culqi TEST:** se conserva la evidencia real existente 5/5 en `docs/05-evaluacion-arquitectonica/evidencias/pagos/culqi-test-2026-12-04.json`; no se repitieron cargos. La configuración actual de `env.demostracion` mantiene `PAGOS_MODO: "deshabilitado"`. El código acepta Basic opcional, pero la [guía pública de webhooks de Culqi](https://docs.culqi.com/es/documentacion/pagos-online/webhooks) solo documenta URL y selección de eventos; no confirma Basic. Las credenciales locales disponibles no incluyen usuario/clave del webhook, por lo que queda pendiente confirmar esa opción en CulqiPanel antes de activarla.
+- **Migración y rollback:** tras confirmación del propietario de que el endpoint corresponde a Neon `development` y de que existe un punto de recuperación previo, se aplicó 0010 solo allí. Verificación de solo lectura: 11 migraciones; hash de 0010 coincidente; `m5_billing.plan_purchases` presente y 0 filas. MIG-04 local también pasó desde base vacía, con idempotencia y sin deriva. Neon production no se tocó. El historial de Workers se preservó. La guía oficial de [secretos de Cloudflare](https://developers.cloudflare.com/workers/configuration/secrets/) advierte que `wrangler secret put` despliega inmediatamente; no se usó. No hubo cambios de configuración/secretos de Workers, push ni despliegue.
+- **Pendientes:** preparar una sola versión de Workers con Culqi TEST y Upstash; comprobar la latencia de 200 ms desde Workers. La medición previa de Redis desde local agotó ese timeout y degradó a SQL, aunque Upstash real admitió correctamente 6/12 con timeout diagnóstico. Push y despliegue requieren autorización expresa.

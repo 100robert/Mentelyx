@@ -357,11 +357,12 @@ export interface RecursosPlanPort {
 export type FragmentoNuevo = { indice: number; texto: string; tokens: number; hash: string; senalInyeccion: boolean; embedding: number[] | null };
 
 export interface IndexadorPort {
-  /** Idempotent Receiver: registra el evento en el inbox de M6 y crea índice y fragmentos en la MISMA transacción. */
-  indexarUnaVez(e: {
+  /** Reclama el inbox ANTES de preparar (lectura/embeddings); el índice y el inbox se confirman juntos. */
+  indexarUnaVez(evento: {
     source: string;
     eventId: string;
     payload: unknown;
+  }, preparar: () => Promise<{
     documentId: string;
     version: number;
     ownerId: string;
@@ -370,7 +371,7 @@ export interface IndexadorPort {
     embeddingModel: 'bge-m3' | 'lexico';
     costoUsd: number;
     fragmentos: FragmentoNuevo[];
-  }): Promise<'PROCESADO' | 'DUPLICADO'>;
+  }>): Promise<'PROCESADO' | 'DUPLICADO'>;
 }
 
 /** API pública de M2 para leer el original de una fuente propia (la conecta app.ts). */

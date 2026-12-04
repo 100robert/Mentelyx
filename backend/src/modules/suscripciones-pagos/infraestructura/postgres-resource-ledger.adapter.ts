@@ -248,10 +248,15 @@ export class PostgresLibroRecursos implements LibroRecursosPort {
 
   asegurarPlanGratuito(cmd: Parameters<LibroRecursosPort['asegurarPlanGratuito']>[0]): Promise<{ creados: number }> {
     return conReintentos(async () => {
+      // Si un plan pagado terminó dentro de este mes (periodo de compra: día a día), el gratuito empieza donde terminó
+      // aquel y no en el día 1; así no choca con `rb_periodos_sin_solape_ex`.
       const r = await this.db.execute<{ resource_code: string }>(sql`
         insert into m5_billing.resource_balances
           (user_id, period_start, period_end, resource_code, product_code, policy_version, limit_quantity)
-        select ${cmd.actorId}::uuid, ${cmd.inicio}::date, ${cmd.fin}::date, resource_code, product_code, policy_version, monthly_quantity
+        select ${cmd.actorId}::uuid,
+          coalesce((select max(period_end) from m5_billing.resource_balances
+                    where user_id = ${cmd.actorId}::uuid and period_end > ${cmd.inicio}::date and period_end <= ${cmd.hoy}::date), ${cmd.inicio}::date),
+          ${cmd.fin}::date, resource_code, product_code, policy_version, monthly_quantity
         from m5_billing.plan_resource_limits
         where product_code = 'EST_GRATUITO' and policy_version = ${cmd.policyVersion}
           and not exists (

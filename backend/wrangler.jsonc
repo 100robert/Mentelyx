@@ -9,6 +9,14 @@
   "observability": { "enabled": true },
   // Reintentos del relay del outbox de M2 (entrega al menos una vez).
   "triggers": { "crons": ["*/5 * * * *"] },
+  "queues": {
+    "producers": [
+      { "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" },
+      { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }
+    ],
+    "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5,
+                    "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+  },
   "r2_buckets": [
     // Originales de las fuentes privadas (content_versions.r2_storage_key). En local lo emula Miniflare.
     { "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }
@@ -39,6 +47,10 @@
     // propietario, 26/11/2026). Sin él, la recuperación es solo léxica y la respuesta lo avisa.
     "externo": {
       "name": "mentelyx-api",
+      "queues": {
+        "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }, { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }],
+        "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+      },
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }],
       "vars": {
         "ENTORNO": "desarrollo",
@@ -58,6 +70,10 @@
     // Uso: `cd backend && npx wrangler dev --env local-nvidia --port 8790 --ip 127.0.0.1`.
     "local-nvidia": {
       "name": "mentelyx-api",
+      "queues": {
+        "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }, { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }],
+        "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+      },
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }],
       "vars": {
         "ENTORNO": "desarrollo",
@@ -79,6 +95,10 @@
     // Uso: `pnpm --filter @mentelyx/backend exec wrangler dev --env local-ia`.
     "local-ia": {
       "name": "mentelyx-api",
+      "queues": {
+        "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }, { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }],
+        "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+      },
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "mentelyx-archivos" }],
       "ai": { "binding": "AI" },
       "vars": {
@@ -101,6 +121,10 @@
     // subirían las vars locales de arriba). La API no tiene URL pública: el frontend la llama por service binding (API).
     "demostracion": {
       "name": "mentelyx-api",
+      "queues": {
+        "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }, { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }],
+        "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
+      },
       "workers_dev": false,
       "preview_urls": false,
       "triggers": { "crons": ["*/5 * * * *"] },
@@ -120,7 +144,9 @@
         "IA_RUTA_TECNICA": "respaldo-general",
         // Presupuesto técnico mensual de IA (SC-11), tope duro de la demostración. Valor real: decisión del propietario.
         "PRESUPUESTO_IA_MENSUAL_USD": "5",
-        "PRESUPUESTO_IA_TOPE_USD": "5"
+        "PRESUPUESTO_IA_TOPE_USD": "5",
+        // Culqi TEST: las llaves de prueba se incorporan al mismo release con `wrangler versions upload --secrets-file`.
+        "PAGOS_MODO": "test"
       }
     }
   }

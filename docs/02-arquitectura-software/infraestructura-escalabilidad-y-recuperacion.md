@@ -494,12 +494,13 @@ Los recursos y valores no secretos se fijan aquí. Los bindings y secretos se ag
    | `mentelyx-transversal-dlq` | `cbae52182fec430b9ccf126dab4e8996` | 03/12 13:44:54 | 0 | 0 |
 
    - Jurisdicción global, retención de 4 días y ambas vacías, según el panel.
-   - **Sin bindings, productores ni consumidores**, a propósito. El paso 2 llega con el código que las use y queda **fuera** de la integración del dominio para la demostración del 04/12.
-   - Hasta entonces, la entrega asíncrona sigue siendo el outbox de M2 con el relay y el cron (sección 4 y auditoría del 03/12/2026).
+   - **Estado remoto de esa comprobación: sin bindings, productores ni consumidores.** El incremento local de Queues del 03/12/2026 prepara el paso 2; no se ha desplegado.
+   - Mientras no se despliegue, la entrega asíncrona remota sigue siendo el outbox de M2 con el relay y el cron (sección 4 y auditoría del 03/12/2026).
 2. Con la integración, añadir en `env.demostracion` de `backend/wrangler.jsonc` (los entornos no heredan la configuración de nivel superior):
    ```jsonc
    "queues": {
-     "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" }],
+     "producers": [{ "binding": "COLA_TRANSVERSAL", "queue": "mentelyx-transversal" },
+                   { "binding": "COLA_TRANSVERSAL_DLQ", "queue": "mentelyx-transversal-dlq" }],
      "consumers": [{ "queue": "mentelyx-transversal", "max_batch_size": 10, "max_batch_timeout": 5,
                      "max_retries": 3, "retry_delay": 30, "dead_letter_queue": "mentelyx-transversal-dlq" }]
    }
@@ -508,6 +509,19 @@ Los recursos y valores no secretos se fijan aquí. Los bindings y secretos se ag
    - Las esperas de 5, 30 y 120 s se aplican por mensaje al reintentar.
    - En local, Miniflare emula las colas.
 3. **Costo:** según la tarifa publicada, entra en la asignación de Workers Paid. El consumo se verifica en el panel; no se presenta como medido.
+
+**Incremento local del 03/12/2026 (sin desplegar).** El productor, `worker.queue()` y ambos bindings están preparados en todos los perfiles de `backend/wrangler.jsonc`; en local, las colas se emulan sin acceso remoto. `COLA_TRANSVERSAL_DLQ` permite aparcar fallos definitivos sin repetir el caso de uso. El contrato y las garantías están en [API, sección 3.2](../03-diseño-de-software/diseño-externo/02-diseño-de-api-y-contratos.md#32-incremento-queues-para-las-fuentes-privadas-de-v1-03122026). No se añade consumidor de DLQ al despliegue; el observador de `vitest.workers.config.ts` existe solo para pruebas, porque Miniflare descarta mensajes sin consumidor local.
+
+**Pasos de integración y despliegue, pendientes de autorización:**
+
+1. Integrar los cambios puntuales de `backend/src/app.ts`, `backend/src/worker.ts` y `backend/wrangler.jsonc` con las sesiones de Culqi y Redis. Conservar sus variables y adaptadores. No se necesitan dependencias, migraciones ni secretos nuevos para Queues.
+2. Desde `backend/`, comprobar la cuenta y recursos con `corepack pnpm exec wrangler whoami`, `corepack pnpm exec wrangler queues info mentelyx-transversal` y `corepack pnpm exec wrangler queues info mentelyx-transversal-dlq`. **No ejecutar `queues create`: ya existen.** Confirmar la misma jurisdicción global y la retención de cuatro días; comprobar que los secretos del entorno de demostración apuntan a desarrollo, nunca a Neon production.
+3. Validar con `corepack pnpm exec wrangler deploy --dry-run --env demostracion --outdir dist/queues`. Tras la regresión y auditoría de credenciales exigidas por la política de publicación, y solo con autorización, el comando de despliegue sería `corepack pnpm exec wrangler deploy --env demostracion`. No es necesario añadir consumidores por CLI: los declara Wrangler junto con `queue()`.
+4. Tras un despliegue autorizado, usar una fuente sintética para comprobar Outbox `PUBLISHED`, Inbox `DONE`, índice recuperable y ausencia de duplicación. Revisar `corepack pnpm exec wrangler tail --env demostracion`, métricas y DLQ. Configurar alertas sobre `colas.dlq`, `colas.dlq_no_disponible`, `outbox.entrega_fallida`, DLQ > 0 y antigüedad de cola; las alertas operativas no se crean en este incremento.
+
+**Recuperación:** el cron no vuelve a publicar filas `PUBLISHED` ni `DEAD`, ni vacía automáticamente la DLQ. Resolver la causa, revisar el evento con su UUID y el Inbox, y solicitar una reejecución controlada de la **misma fila** del Outbox (`PENDING`, `next_retry_at=now()`, `attempts=0`, `published_at=NULL`), limitada al UUID revisado y al entorno autorizado. No generar otro UUID ni modificar el payload/hash de un evento completado. El próximo cron lo republica; el Inbox evita repetir el efecto. Atender la DLQ antes de los cuatro días; el Outbox SQL se conserva como respaldo durable, incluso si caduca el mensaje en Cloudflare. No se ejecutó esta recuperación sobre servicios remotos.
+
+Fuentes oficiales comprobadas el 03/12/2026: [send/ACK/retry](https://developers.cloudflare.com/queues/configuration/javascript-apis/), [reintentos](https://developers.cloudflare.com/queues/configuration/batching-retries/) y [DLQ](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/).
 
 **Resend** (plan Free; cuenta ya creada por el propietario):
 

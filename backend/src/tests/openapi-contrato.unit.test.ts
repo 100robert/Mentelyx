@@ -38,6 +38,7 @@ describe('Contrato OpenAPI 3.1 de la API', () => {
     for (const [ruta, metodo] of [
       ['/tutor-ia/consultas', 'post'],
       ['/espacios/{id}/fuentes', 'post'],
+      ['/pagos/compras', 'post'],
     ] as const) {
       const cabecera = doc.paths[ruta]?.[metodo]?.parameters?.find((p) => p.in === 'header' && p.name === 'idempotency-key');
       expect(cabecera, `${metodo} ${ruta}`).toMatchObject({ required: true });

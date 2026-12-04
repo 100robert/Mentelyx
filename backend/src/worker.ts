@@ -3,6 +3,7 @@ import { R2AlmacenObjetos } from './modules/cursos-contenidos';
 import { clienteMongoPerezoso, type BindingIa } from './modules/tutor-ia-rag';
 import { crearConexionBd } from './shared/bd/conexion';
 import { registrar } from './shared/registro';
+import { consumirLote, crearPublicadorCola } from './shared/colas/transversal';
 
 /**
  * Infraestructura por petición: PostgreSQL (Neon serverless), MongoDB perezoso, R2 y Workers AI. Nada se comparte
@@ -15,10 +16,11 @@ function crearInfra(env: Env) {
   // El driver se carga solo si la petición usa MongoDB (conversaciones del Tutor): menos trabajo en el arranque en frío.
   const mongo = clienteMongoPerezoso(async () => new (await import('mongodb')).MongoClient(entorno.MONGODB_URL, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 }), entorno.MONGODB_DB);
   const tareas: Promise<unknown>[] = [];
-  const { app, m2 } = crearApp(entorno, conexion, {
+  const { app, m2, m6 } = crearApp(entorno, conexion, {
     almacen: new R2AlmacenObjetos(env.ARCHIVOS),
     mongo: mongo.db,
     ia,
+    entregarEventos: crearPublicadorCola(env.COLA_TRANSVERSAL),
     segundoPlano: (t) => {
       tareas.push(t.catch((e: unknown) => registrar('warn', 'segundo_plano.fallo', { tipo: e instanceof Error ? e.name : typeof e })));
     },
@@ -28,7 +30,7 @@ function crearInfra(env: Env) {
     await Promise.allSettled(tareas);
     await Promise.allSettled([conexion.cerrar(), mongo.cerrar()]);
   };
-  return { app, m2, cerrar };
+  return { app, m2, m6, cerrar };
 }
 
 /**
@@ -36,6 +38,14 @@ function crearInfra(env: Env) {
  * pendientes del outbox de M2 (entrega al menos una vez); el consumidor de M6 es idempotente.
  */
 export default {
+  async queue(batch, env): Promise<void> {
+    const { m6, cerrar } = crearInfra(env);
+    try {
+      await consumirLote(batch.messages, m6.consumirEvento, env.COLA_TRANSVERSAL_DLQ);
+    } finally {
+      await cerrar();
+    }
+  },
   async fetch(request, env, ctx): Promise<Response> {
     const { app, cerrar } = crearInfra(env);
     try {

@@ -3,6 +3,7 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { exito, z } from '@mentelyx/contratos';
 import type { Db } from 'mongodb';
 import type { ConexionBd } from './shared/bd/conexion';
+import type { Entregador } from './shared/bd/relay';
 import { crearProteccionCsrf } from './shared/csrf';
 import { enriquecerOpenApi, SWAGGER_HTML } from './shared/openapi';
 import { correlacion } from './shared/correlacion';
@@ -13,7 +14,8 @@ import { crearModuloUsuariosAdmin } from './modules/usuarios-admin';
 import { crearModuloCursosContenidos } from './modules/cursos-contenidos';
 import { crearModuloEvaluacionesAprendizaje, type ModuloEvaluacionesAprendizaje } from './modules/evaluaciones-aprendizaje';
 import { crearModuloDocentesClases } from './modules/docentes-clases';
-import { crearModuloSuscripcionesPagos } from './modules/suscripciones-pagos';
+import { crearModuloSuscripcionesPagos, type ConfigPagos, type PasarelaPagosPort } from './modules/suscripciones-pagos';
+import { registrar } from './shared/registro';
 import { crearModuloTutorIaRag, type BindingIa, type ConfigIa, type ModuloTutorIaRag } from './modules/tutor-ia-rag';
 import { crearModuloPublicidadPatrocinios } from './modules/publicidad-patrocinios';
 
@@ -50,6 +52,15 @@ export const EntornoApp = z.object({
   /** Upstash REST para el límite de tasa; sin ellos se usa el respaldo SQL (API-08). El token es un secreto de Workers. */
   UPSTASH_REDIS_REST_URL: z.url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  /**
+   * Pagos con Culqi (ADR-082). Solo `deshabilitado` (por omisión) o `test`: no hay modo LIVE en el código. La llave
+   * pública es una var; la secreta y las credenciales del webhook son SECRETOS (.dev.vars o `wrangler secret put`).
+   */
+  PAGOS_MODO: z.enum(['deshabilitado', 'test']).default('deshabilitado'),
+  CULQI_LLAVE_PUBLICA: z.string().optional(),
+  CULQI_LLAVE_SECRETA: z.string().optional(),
+  CULQI_WEBHOOK_USUARIO: z.string().optional(),
+  CULQI_WEBHOOK_CLAVE: z.string().optional(),
 });
 export type EntornoApp = z.infer<typeof EntornoApp>;
 
@@ -59,10 +70,14 @@ export type InfraestructuraApp = {
   almacen: Parameters<typeof crearModuloCursosContenidos>[0]['almacen'];
   mongo: () => Promise<Db>;
   segundoPlano: SegundoPlano;
+  /** Workers: productor Queues. Sin él se conserva el adaptador directo de las pruebas locales. */
+  entregarEventos?: Entregador;
   reloj?: Reloj;
   ahora?: () => Date;
   /** Binding `AI` de Workers (solo en el despliegue). */
   ia?: BindingIa | undefined;
+  /** Sustituto de Culqi para pruebas automatizadas (con él no hacen falta llaves). */
+  pasarelaPagos?: PasarelaPagosPort;
   /** Sustitutos para pruebas: proveedor, embeddings y límite de tasa. */
   proveedorIa?: DepsM6['proveedor'];
   embeddings?: DepsM6['embeddings'];
@@ -103,6 +118,29 @@ export function configIa(
 }
 
 /**
+ * Resuelve la configuración de pagos. Una llave que no sea de prueba (pk_test_/sk_test_) o una configuración
+ * incompleta DESHABILITA los pagos (503 en /pagos/compras) en lugar de tumbar el resto de la aplicación.
+ */
+export function configPagos(
+  entorno: Pick<EntornoApp, 'PAGOS_MODO' | 'CULQI_LLAVE_PUBLICA' | 'CULQI_LLAVE_SECRETA' | 'CULQI_WEBHOOK_USUARIO' | 'CULQI_WEBHOOK_CLAVE'>,
+  pasarela?: PasarelaPagosPort,
+): ConfigPagos {
+  if (entorno.PAGOS_MODO !== 'test') return { modo: 'deshabilitado' };
+  const basic =
+    entorno.CULQI_WEBHOOK_USUARIO && entorno.CULQI_WEBHOOK_CLAVE && entorno.CULQI_WEBHOOK_CLAVE.length >= 16
+      ? { usuario: entorno.CULQI_WEBHOOK_USUARIO, clave: entorno.CULQI_WEBHOOK_CLAVE }
+      : null;
+  if (pasarela) return { modo: 'test', llavePublica: entorno.CULQI_LLAVE_PUBLICA ?? 'pk_test_pruebas', pasarela, webhookBasic: basic };
+  const publica = entorno.CULQI_LLAVE_PUBLICA ?? '';
+  const secreta = entorno.CULQI_LLAVE_SECRETA ?? '';
+  if (!/^pk_test_[A-Za-z0-9]{8,}$/.test(publica) || !/^sk_test_[A-Za-z0-9]{8,}$/.test(secreta)) {
+    registrar('warn', 'pagos.configuracion_invalida', { motivo: 'se requieren llaves de prueba de Culqi (pk_test_/sk_test_)' });
+    return { modo: 'deshabilitado' };
+  }
+  return { modo: 'test', llavePublica: publica, llaveSecreta: secreta, webhookBasic: basic };
+}
+
+/**
  * Composición general (diseño interno, sección 2): monta los siete módulos bajo /api/v1. Los módulos no se importan
  * entre sí: M2 ↔ M5 ↔ M6 se conectan aquí mediante sus API públicas (puertos). El enlace M2 → M6 es tardío porque
  * cada uno usa una función del otro.
@@ -117,7 +155,14 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
       produccion: entorno.ENTORNO === 'produccion' || entorno.ENTORNO === 'staging',
     },
   });
-  const m5 = crearModuloSuscripcionesPagos({ db: conexion.db, pool: conexion.pool, resolverActor: m1.resolverActor, ...(infra.reloj ? { reloj: infra.reloj } : {}) });
+  const m5 = crearModuloSuscripcionesPagos({
+    db: conexion.db,
+    pool: conexion.pool,
+    resolverActor: m1.resolverActor,
+    correoDeSesion: m1.correoDeSesion,
+    pagos: configPagos(entorno, infra.pasarelaPagos),
+    ...(infra.reloj ? { reloj: infra.reloj } : {}),
+  });
 
   // Enlaces tardíos: M2 ↔ M6 (lectura de fuentes y títulos de sesiones) y M2 ↔ M3 (carpetas y títulos de preparaciones).
   const enlace: { m6?: ModuloTutorIaRag; m3?: ModuloEvaluacionesAprendizaje } = {};
@@ -127,9 +172,9 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
     almacen: infra.almacen,
     recursos: m5.recursosDePlan('M2'),
     estadoLectura: (ids) => enlace.m6!.estadoLectura(ids),
-    entregarEventos: async (evento) => {
+    entregarEventos: infra.entregarEventos ?? (async (evento) => {
       await enlace.m6!.consumirEvento(evento);
-    },
+    }),
     segundoPlano: infra.segundoPlano,
     resumenesExternos: {
       SESION: (actorId, ids) => enlace.m6!.resumenSesiones(actorId, ids),
@@ -179,6 +224,21 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
   });
   v1.openapi(salud, (c) => responderOk(c, { estado: 'ok' as const, modulos: modulos.map((m) => m.nombre) }) as never);
   for (const m of modulos) v1.route('/', m.rutas);
+  // El webhook de Culqi se sirve fuera de `v1` (antes de Origin/CSRF), pero se documenta en el mismo contrato.
+  v1.openAPIRegistry.registerPath({
+    method: 'post',
+    path: '/webhooks/culqi',
+    summary: 'Webhook de Culqi (M5): concilia un cargo consultándolo al proveedor',
+    description:
+      'Lo llama el servidor de Culqi, sin cookies ni Origin. El cuerpo no se cree: solo aporta el id del cargo (chr_test_…), que se consulta a Culqi antes de activar un plan. Autenticación Basic opcional (CULQI_WEBHOOK_USUARIO/CULQI_WEBHOOK_CLAVE).',
+    request: { body: { content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } }, required: true } },
+    responses: {
+      200: { description: 'Evento recibido (aplicado o ignorado)', content: { 'application/json': { schema: exito(z.object({ recibido: z.literal(true) })) } } },
+      400: { description: 'Evento ilegible o demasiado grande' },
+      401: { description: 'Credenciales Basic no válidas' },
+      503: { description: 'Culqi no confirmó el cargo; el proveedor reintentará' },
+    },
+  });
   // Swagger UI (Sprint 2, actividad 4): documentada como ruta pública para que el contrato la incluya.
   v1.openapi(
     createRoute({ method: 'get', path: '/docs', responses: { 200: { description: 'Swagger UI de esta API (HTML)', content: { 'text/html': { schema: z.string() } } } } }),
@@ -200,6 +260,9 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
 
   const app = new OpenAPIHono<{ Variables: VariablesBase }>({ defaultHook: ganchoValidacion });
   app.use('*', correlacion());
+  // El webhook de Culqi va ANTES de Origin/CSRF: lo llama el servidor del proveedor, sin cookies ni Origin. No confía en
+  // el cuerpo (vuelve a consultar el cargo a Culqi) y responde antes de llegar a esos middlewares.
+  app.route('/api/v1', m5.rutasWebhook);
   app.use('/api/v1/*', verificarOrigen([new URL(entorno.AUTH_URL).origin, ...entorno.AUTH_ORIGENES]));
   app.use('/api/v1/*', csrf.verificar);
   app.onError(manejarErrores);
