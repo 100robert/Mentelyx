@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BotonSalir } from '@/features/auth';
-import type { PerfilAcademico } from '@mentelyx/contratos';
+import type { ConfiguracionPagos, PerfilAcademico } from '@mentelyx/contratos';
 import { AjustesApariencia, PerfilAcademicoCuenta, PerfilCuenta, PreferenciasAprendizaje, SeguridadCuenta, type CuentaVista, type PreferenciasVista, type SesionVista } from '@/features/cuenta';
 import { NOTA_AUN_NO_DISPONIBLE, RECURSOS_AUN_NO_DISPONIBLES } from '@/features/planes';
 import { Icono } from '@/components/ui/iconos';
@@ -40,6 +40,9 @@ export default async function Configuracion() {
     apiServidor<PerfilAcademico | null>('/usuarios/me/perfil-academico'),
   ]);
   const recursos = (derechos.datos?.recursos ?? []).filter((r) => NOMBRES[r.recurso]);
+  // La compra de planes solo se ofrece cuando M5 habilita los pagos (hoy, Culqi en modo de prueba).
+  const pagos = await apiServidor<ConfiguracionPagos>('/pagos/configuracion');
+  const puedeMejorar = pagos.datos?.modo === 'test' && derechos.datos?.producto === 'EST_GRATUITO';
 
   return (
     <div className="pagina pagina-modulo pagina-configuracion">
@@ -115,6 +118,13 @@ export default async function Configuracion() {
           <>
             <p>
               Plan <strong>{PLANES[derechos.datos.producto] ?? derechos.datos.producto}</strong>.
+              {puedeMejorar && (
+                <>
+                  {' '}
+                  {/* Navegación completa (no <Link>): la página de compra tiene su propia CSP para Culqi. */}
+                  <a href="/configuracion/plan">Mejorar mi plan</a>
+                </>
+              )}
             </p>
             <table className="tabla">
               <caption className="visually-hidden">Recursos disponibles este mes</caption>

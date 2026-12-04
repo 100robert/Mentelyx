@@ -31,6 +31,18 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * CSP de la compra de planes (/configuracion/plan): la única página que carga código de terceros, Culqi Checkout
+ * Custom (formulario de tarjeta, tokenización y 3DS en dominios de Culqi). El resto del sitio conserva la CSP estricta.
+ */
+const CULQI = 'https://*.culqi.com';
+const CSP_PAGOS = CSP.replace("script-src 'self'", `script-src 'self' ${CULQI}`)
+  .replace("style-src 'self'", `style-src 'self' ${CULQI}`)
+  .replace("img-src 'self'", `img-src 'self' ${CULQI}`)
+  .replace("font-src 'self'", `font-src 'self' ${CULQI}`)
+  .replace("connect-src 'self'", `connect-src 'self' ${CULQI}`)
+  .concat(`; frame-src ${CULQI}`);
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -59,6 +71,8 @@ const config: NextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ],
       },
+      // Va después de la regla general: para la misma cabecera, Next.js aplica la última regla que coincide.
+      { source: '/configuracion/plan', headers: [{ key: 'Content-Security-Policy', value: CSP_PAGOS }] },
     ];
   },
 };

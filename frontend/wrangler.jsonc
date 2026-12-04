@@ -6,6 +6,16 @@
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Dominio propio (ADR-097): zona mentelyx.org.pe en Cloudflare DNS. `wrangler deploy` SUSTITUYE los dominios del Worker
+  // por esta lista (override_scope): un dominio que falte aquí se retira. www se conserva para su registro DNS; una
+  // Redirect Rule lo envía al apex canónico antes de llegar al Worker. workers.dev se mantiene EXPLÍCITO como respaldo
+  // durante la transición: con rutas definidas, omitirlo podría desactivarlo (infraestructura, sección 9.10).
+  "routes": [
+    { "pattern": "mentelyx.org.pe", "custom_domain": true },
+    { "pattern": "www.mentelyx.org.pe", "custom_domain": true }
+  ],
+  "workers_dev": true,
+  "preview_urls": true,
   "services": [
     // Revalidación ISR (memory queue de OpenNext).
     { "binding": "WORKER_SELF_REFERENCE", "service": "mentelyx-web" },
