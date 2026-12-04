@@ -1,5 +1,8 @@
-import { env, exports } from 'cloudflare:workers';
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import { env } from 'cloudflare:workers';
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import api from '../src/worker';
 import { crearConexionBd } from '../src/shared/bd/conexion';
 import { crearModuloSuscripcionesPagos } from '../src/modules/suscripciones-pagos';
 
@@ -7,7 +10,18 @@ import { crearModuloSuscripcionesPagos } from '../src/modules/suscripciones-pago
 // Comprueba Hono + Zod jitless, Better Auth con Drizzle sobre el driver serverless de Neon, transacciones Drizzle y
 // lecturas Kysely en el runtime de Workers. Datos sintéticos; PostgreSQL de Docker Compose vía wsproxy.
 const API = 'http://localhost/api/v1';
-const worker = (exports as unknown as { default: Fetcher }).default;
+/**
+ * El handler real de src/worker.ts con su ExecutionContext: cada petición espera sus tareas `waitUntil` (cierre de
+ * conexiones, relay, registros) antes de seguir, para que ninguna escriba en la consola después de cerrar el entorno.
+ */
+const worker = {
+  async fetch(url: string, init: RequestInit = {}): Promise<Response> {
+    const ctx = createExecutionContext();
+    const r = await api.fetch!(new Request(url, init) as Parameters<NonNullable<typeof api.fetch>>[0], env as Env, ctx);
+    await waitOnExecutionContext(ctx);
+    return r;
+  },
+};
 
 const correo = `prinf01+${crypto.randomUUID().slice(0, 8)}@ejemplo.test`;
 const contrasena = 'Clave-sintetica-2026';
