@@ -32,5 +32,8 @@ export default defineConfig({
     name: 'workers',
     include: ['tests-workers/**/*.test.ts'],
     testTimeout: 60_000,
+    // Los registros del Worker (consumidor de Queues de Miniflare, waitUntil) pueden llegar tras el último test: sin
+    // interceptar la consola, salen directo y no quedan como RPC pendiente al cerrar el entorno (EnvironmentTeardownError).
+    disableConsoleIntercept: true,
   },
 });
