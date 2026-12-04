@@ -1,0 +1,66 @@
+{
+  "fecha": "2026-12-04T02:09:03.555Z",
+  "entorno": "Culqi TEST + PostgreSQL local (Docker)",
+  "casos": [
+    {
+      "caso": "exitoso",
+      "http": 200,
+      "estado": "PAGADA",
+      "montoCentimos": 3990,
+      "periodo": {
+        "inicio": "2026-12-03",
+        "fin": "2027-01-03"
+      },
+      "ms": 6121
+    },
+    {
+      "caso": "duplicado_misma_clave",
+      "http": 200,
+      "mismaCompra": true,
+      "estado": "PAGADA",
+      "ms": 263
+    },
+    {
+      "caso": "duplicado_otra_clave_mismo_periodo",
+      "http": 400,
+      "codigo": "ENTRADA_INVALIDA",
+      "motivo": "PLAN_DE_PAGO_VIGENTE"
+    },
+    {
+      "caso": "rechazado",
+      "http": 200,
+      "estado": "RECHAZADA",
+      "mensaje": "Su tarjeta no tiene fondos suficientes. Para realizar la compra, verifica tus fondos disponibles con el banco emisor o inténta nuevamente con otra tarjeta.",
+      "ms": 2080
+    },
+    {
+      "caso": "checkout_navegador_exitoso",
+      "http": 200,
+      "estado": "PAGADA",
+      "montoCentimos": 5990,
+      "ms": 3196
+    },
+    {
+      "caso": "checkout_navegador_rechazado",
+      "http": 200,
+      "estado": "RECHAZADA",
+      "ms": 1617
+    },
+    {
+      "caso": "webhook_cargo_real",
+      "http": 200,
+      "estadoCompra": "PAGADA",
+      "ms": 1470
+    },
+    {
+      "caso": "webhook_repetido",
+      "http": 200
+    },
+    {
+      "caso": "token_reutilizado",
+      "http": 200,
+      "estado": "ERROR",
+      "mensaje": "Operación denegada. Intente nuevamente ó utilice otra tarjeta."
+    }
+  ]
+}

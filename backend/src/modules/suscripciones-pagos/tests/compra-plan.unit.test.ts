@@ -92,4 +92,16 @@ describe('M5 · adaptador de Culqi', () => {
     const tresds = new CulqiPasarela(SK_TEST, async () => Response.json({ action_code: 'REVIEW' }, { status: 200 }));
     expect((await tresds.crearCargo({ token: 'tkn_test_abc', montoCentimos: 5990, moneda: 'PEN', correo: 'a@ejemplo.test', descripcion: 'x', referencia: 'c5' })).tipo).toBe('REQUIERE_AUTENTICACION');
   });
+
+  it('un cargo inexistente se descarta (no es incierto); una llave rechazada o una caída siguen siendo inciertas', async () => {
+    // Forma real de Culqi TEST (04/12/2026) al consultar un cargo que no existe: HTTP 400, parameter_error, CNP0002.
+    const inexistente = new CulqiPasarela(SK_TEST, async () =>
+      Response.json({ object: 'error', type: 'parameter_error', code: 'CNP0002', merchant_message: 'No existe el cargo que intentas consultar.' }, { status: 400 }),
+    );
+    expect(await inexistente.consultarCargo('chr_test_ZZZZZZZZZZZZZZZZ')).toBeNull();
+    const llave = new CulqiPasarela(SK_TEST, async () => Response.json({ object: 'error', type: 'authentication_error' }, { status: 401 }));
+    expect((await llave.consultarCargo('chr_test_ZZZZZZZZZZZZZZZZ'))?.tipo).toBe('INCIERTO');
+    const caida = new CulqiPasarela(SK_TEST, async () => new Response('x', { status: 503 }));
+    expect((await caida.consultarCargo('chr_test_ZZZZZZZZZZZZZZZZ'))?.tipo).toBe('INCIERTO');
+  });
 });

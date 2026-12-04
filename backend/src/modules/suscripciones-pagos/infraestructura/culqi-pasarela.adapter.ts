@@ -110,6 +110,10 @@ export class CulqiPasarela implements PasarelaPagosPort {
     const r = await this.llamar('GET', `/charges/${cargoId}`);
     if ('error' in r) return { tipo: 'INCIERTO', detalle: r.error };
     if (r.status === 404) return null;
+    // Cargo inexistente: Culqi TEST responde HTTP 400 `parameter_error` (código CNP0002, observado el 04/12/2026), no
+    // 404. Es una respuesta definitiva («no existe»), no una duda: tratarla como INCIERTO devolvía 503 y Culqi
+    // reintentaría sin fin un evento falso. Un 401 o un 5xx sí siguen siendo inciertos (llave o servicio).
+    if (r.status === 400 && r.json?.['object'] === 'error' && r.json?.['type'] === 'parameter_error') return null;
     if (r.status >= 200 && r.status < 300 && r.json?.['object'] === 'charge') return interpretarCargo(r.json);
     registrar('warn', 'pagos.culqi.consulta', { estado: r.status, tipo: texto(r.json?.['object']) ?? 'desconocido' });
     return { tipo: 'INCIERTO', detalle: `http_${r.status}` };

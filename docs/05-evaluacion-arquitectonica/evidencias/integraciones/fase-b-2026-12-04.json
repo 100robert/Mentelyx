@@ -1,0 +1,51 @@
+{
+  "fecha": "2026-12-04",
+  "autor": "Claude Code",
+  "entorno": "mentelyx.org.pe (mentelyx-api 00f0c611-c974-4818-abd1-5c999561027f, mentelyx-web 6faebf6b-7a00-4dba-8b20-79cc37f4e364), Culqi TEST, Upstash TEST",
+  "fuente": "wrangler tail mentelyx-api --format json (sin valores secretos); Worker temporal de diagnóstico ejecutado con wrangler dev --remote (vista previa efímera, sin Worker desplegado)",
+  "webhook_culqi": {
+    "evento": "charge.creation.succeeded",
+    "hora_utc": "05:04:12",
+    "respuesta": 200,
+    "resultado_registrado": "ACTIVADA",
+    "ms": 1301,
+    "nota": "Llegó mientras POST /pagos/compras (8892 ms; cargo 201 venta_exitosa) aún no terminaba; la activación concurrente fue idempotente y la interfaz mostró el plan Estándar activo."
+  },
+  "cargo_inexistente_culqi": {
+    "consulta": "GET /v2/charges/{id} con un id de 25 caracteres que no existe",
+    "respuesta_real": { "http": 400, "object": "error", "type": "parameter_error", "code": "CNP0002" },
+    "id_de_30_caracteres": { "http": 401, "type": "authentication_error", "mensaje": "Ruta inválida" },
+    "efecto_previo": "consultarCargo lo trataba como INCIERTO y el webhook respondía 503 (Culqi reintentaría)",
+    "correccion": "400 parameter_error => cargo inexistente => evento IGNORADO con 200; 401 y 5xx siguen como INCIERTO"
+  },
+  "queues": {
+    "subida_fuente": "202 a las 05:06:13",
+    "consumidor": "cola:mentelyx-transversal colas.procesado M6 PROCESADO a las 05:06:21",
+    "estado_final_fuente": "LISTA",
+    "relay_cron": "05:05:47, 0/0 pendientes",
+    "aviso": "bd.pool.cliente_ocioso descartado (cliente ocioso del pool cerrado y descartado; sin error de la petición)"
+  },
+  "humo_e2e_produccion": "16/16",
+  "redis_desde_workers": {
+    "operacion_medida": "EVAL INCR+PEXPIRE, idéntico al limitador, más PING/INCR/PEXPIRE/DEL",
+    "colo_de_la_medicion": "MIA (ubicación de la vista previa de wrangler dev --remote)",
+    "colo_que_sirve_produccion_a_este_cliente": "EZE (cdn-cgi/trace, loc=PE); no se pudo medir desde EZE",
+    "tandas": [
+      { "aislado": "nuevo", "ping_ms": [352, 209, 190, 199, 111, 206, 111, 107], "incr_ms": 107, "pexpire_ms": 188, "del_ms": 198 },
+      { "aislado": "reutilizado", "ping_ms": [198, 108, 108, 110, 109, 110, 193, 106] },
+      { "aislado": "reutilizado", "ping_ms": [108, 110, 107, 106, 110, 109, 107, 108] },
+      { "aislado": "reutilizado", "ping_ms": [105, 104, 107, 106, 111, 105, 108, 109] },
+      { "aislado": "nuevo", "primer_eval_con_timeout_200": "TimeoutError a 200 ms", "eval_ms": [196, 203, 198, 200, 107, 199, 205, 109, 107, 191], "contador_tras_timeout": 10 },
+      { "aislado": "reutilizado", "primer_eval_con_timeout_200": "200 OK en 106 ms", "eval_ms": [107, 106, 106, 104, 107, 106, 109, 106, 208, 206] },
+      { "aislado": "reutilizado", "primer_eval_con_timeout_200": "200 OK en 109 ms", "eval_ms": [111, 107, 111, 113, 200, 108, 202, 109, 108, 111] }
+    ],
+    "lectura": {
+      "regimen_estable_ms": "104-113 (moda)",
+      "segundo_modo_ms": "190-209, frecuente en los primeros segundos de un aislado y esporádico después",
+      "evals_iguales_o_mayores_a_200_ms": "7 de 30 en esta muestra (23 %)",
+      "primera_llamada_de_un_aislado_nuevo": "352 ms (PING) y TimeoutError (EVAL): siempre supera 200 ms en las dos muestras",
+      "timeout_incierto": "En la muestra, el EVAL abortado no llegó a aplicarse (contador 10 tras 1+10 llamadas). No es garantía: un abort tardío puede contar una consulta que se resolvió por SQL."
+    },
+    "produccion_observada": "2 de 3 consultas del Tutor registraron limite_tasa.redis_no_disponible TimeoutError y usaron el respaldo SQL; las peticiones respondieron 200"
+  }
+}

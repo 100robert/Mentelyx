@@ -59,6 +59,9 @@ export class RedisLimiteTasa implements LimiteTasaPort {
 
   async consumir(actorId: string, ahora: Date) {
     const ventana = Math.floor(ahora.getTime() / 1000 / VENTANA_SEG);
+    // Duración de la llamada a Upstash (solo milisegundos, sin claves ni actor) para medir el presupuesto de 200 ms en
+    // el despliegue real: la primera llamada de un isolate incluye el handshake TLS.
+    const inicio = Date.now();
     try {
       const clave = `rl:${this.cfg.entorno}:v1:usr:${await this.actorCifrado(actorId)}:tutor.consulta:${ventana}`;
       const r = await fetch(this.cfg.url.replace(/\/$/, ''), {
@@ -71,9 +74,11 @@ export class RedisLimiteTasa implements LimiteTasaPort {
       const resultado = (await r.json()) as { result?: unknown; error?: string };
       const n = Number(resultado.result);
       if (!Number.isInteger(n)) throw new Error(resultado.error ?? 'respuesta inesperada');
-      return n > (this.cfg.limite ?? LIMITE_CONSULTAS_POR_MINUTO) ? { permitido: false as const, reintentarEnSeg: segundosRestantes(ahora) } : { permitido: true as const };
+      const limitado = n > (this.cfg.limite ?? LIMITE_CONSULTAS_POR_MINUTO);
+      registrar('info', 'limite_tasa.redis', { ms: Date.now() - inicio, resultado: limitado ? 'limitado' : 'permitido' });
+      return limitado ? { permitido: false as const, reintentarEnSeg: segundosRestantes(ahora) } : { permitido: true as const };
     } catch (e) {
-      registrar('warn', 'limite_tasa.redis_no_disponible', { tipo: e instanceof Error ? e.name : typeof e });
+      registrar('warn', 'limite_tasa.redis_no_disponible', { tipo: e instanceof Error ? e.name : typeof e, ms: Date.now() - inicio });
       return this.respaldo.consumir(actorId, ahora);
     }
   }
