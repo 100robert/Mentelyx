@@ -92,6 +92,13 @@
       "when": 1796366437658,
       "tag": "0012_compras_plan_docente",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796387813263,
+      "tag": "0013_verificacion_correo",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { ErrorAplicacion } from '../../../shared/errores';
 import { registrar } from '../../../shared/registro';
-import type { CorreoPort, MensajeCorreo } from '../dominio/correo.port';
+import { EnvioRechazado, type CorreoPort, type MensajeCorreo } from '../dominio/correo.port';
 
 export const RESEND_API_URL = 'https://api.resend.com/emails';
 
@@ -19,7 +19,11 @@ export class ResendCorreo implements CorreoPort {
     try {
       const r = await this.http(RESEND_API_URL, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.cfg.apiKey}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${this.cfg.apiKey}`,
+          'Content-Type': 'application/json',
+          ...(m.claveIdempotencia ? { 'Idempotency-Key': m.claveIdempotencia } : {}),
+        },
         body: JSON.stringify({ from: this.cfg.remitente, to: [m.para], subject: m.asunto, text: m.texto, html: m.html }),
         signal: AbortSignal.timeout(10_000),
       });
@@ -30,7 +34,10 @@ export class ResendCorreo implements CorreoPort {
       throw new ErrorAplicacion('SERVICIO_NO_DISPONIBLE', 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.');
     }
     registrar(estado >= 200 && estado < 300 ? 'info' : 'warn', 'correo.resend.envio', { estado });
-    if (estado < 200 || estado >= 300) throw new ErrorAplicacion('SERVICIO_NO_DISPONIBLE', 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.');
+    if (estado >= 200 && estado < 300) return;
+    // 408, 409 (envío idempotente aún en curso), 429 (límite o cupo diario) y 5xx: transitorios, se reintentan.
+    if (estado >= 400 && estado < 500 && ![408, 409, 429].includes(estado)) throw new EnvioRechazado(`RESEND_${estado}`);
+    throw new ErrorAplicacion('SERVICIO_NO_DISPONIBLE', 'No pudimos enviar el correo. Inténtalo de nuevo en unos minutos.');
   }
 }
 
@@ -46,16 +53,19 @@ export class CorreoConsolaDesarrollo implements CorreoPort {
   }
 }
 
-/** Sin proveedor configurado: el envío falla de forma explícita; la cuenta sigue sin verificar. */
+/**
+ * Sin proveedor configurado: el envío se rechaza de forma definitiva (reintentar no lo arregla). El aviso queda FALLIDO,
+ * la persona lo ve y la cuenta sigue sin verificar.
+ */
 export class CorreoNoConfigurado implements CorreoPort {
   async enviar(): Promise<void> {
-    throw new ErrorAplicacion('SERVICIO_NO_DISPONIBLE', 'El envío de correos aún no está disponible. Tu correo sigue sin verificar.');
+    throw new EnvioRechazado('CORREO_NO_CONFIGURADO');
   }
 }
 
 /**
  * Elige el adaptador (ADR-096). Con `RESEND_API_KEY` y remitente: Resend. Sin ellos: consola solo en desarrollo y CI;
- * en staging y producción, `CorreoNoConfigurado` (la verificación responde 503 y el correo sigue sin verificar).
+ * en staging y producción, `CorreoNoConfigurado` (el aviso queda FALLIDO y el correo sigue sin verificar).
  */
 export function crearCorreo(c: { entorno: 'desarrollo' | 'ci' | 'staging' | 'produccion'; apiKey?: string | undefined; remitente?: string | undefined }): CorreoPort {
   if (c.apiKey && c.remitente) return new ResendCorreo({ apiKey: c.apiKey, remitente: c.remitente });

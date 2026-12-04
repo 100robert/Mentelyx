@@ -2135,3 +2135,59 @@ Evidencia: [`evidencias/integraciones/fase-b-2026-12-04.json`](../../05-evaluaci
 - La cuenta docente sin plan recibe la base Gratuito de Estudiante: la documentación no define un plan docente gratuito.
 - Validar en el navegador las páginas autenticadas: la API local en marcha corría código anterior a 0011.
 - Aplicar 0011 y 0012 en Neon antes de publicar (requiere autorización).
+
+## 44. Publicación de los bloques 1–5 y verificación del correo con Resend (04/12/2026, Claude Code)
+
+**Publicación de §42 y §43 (autorizada).**
+- **Neon development** (demostración; no producción):
+  - Punto de recuperación previo: `2026-12-04T12:28:10.078Z` (LSN `0/23123E8`), con un respaldo `pg_dump` fuera del repositorio.
+  - Estado previo: 11 migraciones. Se aplicaron 0011 y 0012 sin repetir las anteriores; quedan 13.
+  - Datos existentes: los 55 usuarios quedan como `ESTUDIANTE` y las 2 compras `PAGADA` se conservan.
+- **Push `a6517e3..b112ff6`** (Gitleaks sin hallazgos). Workers Builds desplegó al 100 %:
+  - API `c6750074-3511-4fd9-8683-9580c87725ff`;
+  - web `a878a52d-bdef-4b9b-a442-f0d9715b9c9f`.
+  - Versiones de rollback: API `eea4ae31-…`, web `1c252aa8-…`.
+- **Validación en `mentelyx.org.pe`** con cuentas sintéticas `@ejemplo.test`:
+  - `scripts/flujos-despliegue-e2e.mjs`: 21/21. Evidencia: `evidencias/despliegue/flujos-despliegue-2026-12-04-docentes.json`.
+  - `scripts/flujos-docentes-e2e.mjs`: 17/17. Evidencia: `evidencias/despliegue/flujos-docentes-2026-12-04.json`. Cubre:
+    - registro de estudiante y de docente;
+    - rechazo de un docente menor de edad y de `SUPERADMIN`;
+    - inicio de sesión de ambos;
+    - PDF de identidad sintético y solicitud de tutorías, que quedan en espera del correo;
+    - 401/404 en la administración para quien no es administrador;
+    - compra de Docente Inicial con Culqi TEST (S/55, `PAGADA`), persistencia del plan y rechazo cruzado `TIPO_CUENTA_NO_PERMITIDO`;
+    - almacenamiento documental;
+    - que pagar no habilita para enseñar.
+  - Humo `scripts/humo-e2e.mjs`: 16/16. Incluye RAG por Queues y el Tutor con cita. La aserción de `/planes` se actualizó a ADR-099.
+
+**Verificación del correo con Resend (ADR-096; seguridad, sección 3.3).**
+- **Token propio de M1.** El JWT de verificación de Better Auth era reutilizable hasta vencer y no se podía invalidar. Lo reemplaza un token de M1 en `m1_users.email_verification_requests` (migración **0013**, aditiva):
+  - token aleatorio de 256 bits; solo se guarda su SHA-256;
+  - de un solo uso: queda `USADO` en la misma transacción que verifica la cuenta;
+  - vence a las 24 h;
+  - ligado al correo vigente de la cuenta;
+  - pedir otro invalida los anteriores.
+- **Reenvíos.** Uno por minuto y cinco cada 24 h por cuenta, además del límite por IP de M1. Si se excede, `429 LIMITE_TASA` con `Retry-After`.
+- **Asíncrono.** La solicitud registra el aviso y `CorreoVerificacionSolicitado {avisoId}` en el outbox de M1, en la misma transacción. El relay (al pedir el enlace y en el cron) lo publica en `mentelyx-transversal` y `queue()` lo enruta por tipo al consumidor de M1. El consumidor es idempotente (inbox de M1) y Resend recibe `Idempotency-Key` por aviso y token.
+- **Errores.**
+  - Error transitorio (red, 408/409/429, 5xx): no se confirma nada y la cola o el relay reintentan; luego DLQ o DEAD.
+  - Rechazo definitivo de Resend (otros 4xx) o falta de proveedor: el aviso queda `FALLIDO` y la persona lo ve en Configuración.
+  - El correo y el token no viajan en la cola ni en los registros.
+- **Orden de bloqueo.** Solicitar, entregar y confirmar bloquean primero la cuenta y luego el aviso. La prueba de integración reveló un interbloqueo con el orden inverso.
+- **Remitente.** `Mentelyx <notificaciones@correo.mentelyx.org.pe>` en las vars de `demostracion`. `RESEND_API_KEY` es un secreto de Workers.
+- **Frontend.** La pantalla de verificación muestra:
+  - la confirmación de envío y el caso de correo ya verificado;
+  - el tiempo de espera ante un 429;
+  - `enlace-vencido` y el aviso `FALLIDO`;
+  - la vigencia de 24 horas.
+- **Pruebas.**
+  - Integración de la verificación: 4/4, estable en tres corridas seguidas.
+  - Unitarias de reglas y adaptador.
+  - Regresión: unitarias 292/292, arquitectura 6/6, integración 110 (5 omitidas) y Workers 8/8.
+  - El cron corre cada tarea por separado: si una falla al arrancar, las otras siguen.
+
+**Pendientes registrados (sin cambios).**
+- **Redis/SQL.** Sigue registrado el problema de consistencia entre Redis y SQL. No hay Circuit Breaker distribuido ni caché Cache Aside.
+- **Plan docente gratuito.** No se define sin contrastarlo con los requisitos comerciales.
+- **Docente Live** sigue deshabilitado hasta M4 en vivo y la medición audiovisual.
+- **CSP.** No se debilita por los reportes beacon.

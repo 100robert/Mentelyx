@@ -7,7 +7,7 @@ import { registrarEnOutbox } from '../shared/bd/mensajeria';
 import { outboxEvents, inboxEvents } from '../modules/cursos-contenidos/infraestructura/schema';
 import { PostgresIndiceRag } from '../modules/tutor-ia-rag/infraestructura/postgres-indice-rag.repository';
 import { crearIndexarFuente } from '../modules/tutor-ia-rag/aplicacion/indexar-fuente.use-case';
-import { consumirLote, crearPublicadorCola, type EventoCola } from '../shared/colas/transversal';
+import { consumirLote, crearPublicadorCola, type EventoFuenteRegistrada } from '../shared/colas/transversal';
 
 // Base TEMPORAL local, migraciones existentes y pgvector real; nunca se consulta Neon ni se limpia una base ajena.
 const url = new URL('postgres://mentelyx:mentelyx_local@127.0.0.1:55432/mentelyx');
@@ -15,14 +15,14 @@ const nombre = `mentelyx_queues_${crypto.randomUUID().replaceAll('-', '')}`;
 let admin: ConexionBd; let conexion: ConexionBd; let creada = false;
 const tablas = { outboxEvents, inboxEvents };
 const texto = 'La fotosíntesis transforma la luz solar en energía química mediante la clorofila.';
-const evento = (): EventoCola => ({ id: crypto.randomUUID(), tipo: 'FuenteRegistrada', payload: {
+const evento = (): EventoFuenteRegistrada => ({ id: crypto.randomUUID(), tipo: 'FuenteRegistrada', payload: {
   contentId: crypto.randomUUID(), version: 1, propietarioId: crypto.randomUUID(), espacioId: crypto.randomUUID(), titulo: 'Fotosíntesis', formato: 'TXT',
 } });
 const mensaje = (body: unknown, attempts = 1) => ({ body, attempts, ack: vi.fn(), retry: vi.fn() });
 const dlq = { send: vi.fn(async (_body: unknown) => undefined) };
 const fila = async (id: string) => (await conexion.db.execute<{ status: string; attempts: number }>(sql`select status, attempts from m2_contents.outbox_events where id = ${id}`)).rows[0]!;
 const contar = async (tabla: string) => Number((await conexion.db.execute<{ n: string }>(sql`select count(*) as n from ${sql.raw(tabla)}`)).rows[0]!.n);
-async function registrar(e: EventoCola) {
+async function registrar(e: EventoFuenteRegistrada) {
   // La API original genera el id en SQL; para probar redelivery usamos el id que retornó esa misma fila.
   await conexion.db.transaction((tx) => registrarEnOutbox(tx, tablas, { tipo: e.tipo, agregadoId: e.payload.contentId, versionAgregado: 1, payload: e.payload }));
   const r = await conexion.db.execute<{ id: string }>(sql`select id from m2_contents.outbox_events where aggregate_id = ${e.payload.contentId}`);

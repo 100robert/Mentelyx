@@ -1,11 +1,20 @@
-import { FuenteRegistrada, z } from '@mentelyx/contratos';
+import { CorreoVerificacionSolicitado, FuenteRegistrada, z } from '@mentelyx/contratos';
 import type { Entregador, EventoPublicado } from '../bd/relay';
 import { ErrorAplicacion } from '../errores';
 import { registrar } from '../registro';
 
-/** Contrato ya usado por el relay M2 → M6; el id SQL no cambia entre publicaciones. */
-export const EventoCola = z.strictObject({ id: z.uuid(), tipo: z.literal('FuenteRegistrada'), payload: FuenteRegistrada });
+/**
+ * Eventos de la cola transversal: M2 → M6 (`FuenteRegistrada`, contrato ya publicado) y M1 → M1
+ * (`CorreoVerificacionSolicitado`, ADR-096). El id SQL del outbox no cambia entre publicaciones.
+ */
+export const EventoCola = z.discriminatedUnion('tipo', [
+  z.strictObject({ id: z.uuid(), tipo: z.literal('FuenteRegistrada'), payload: FuenteRegistrada }),
+  z.strictObject({ id: z.uuid(), tipo: z.literal('CorreoVerificacionSolicitado'), payload: CorreoVerificacionSolicitado }),
+]);
+/** Módulo que atiende cada tipo (para los registros; el enrutamiento lo hace `worker.ts`). */
+const MODULO_DE: Record<EventoCola['tipo'], string> = { FuenteRegistrada: 'M6', CorreoVerificacionSolicitado: 'M1' };
 export type EventoCola = z.infer<typeof EventoCola>;
+export type EventoFuenteRegistrada = Extract<EventoCola, { tipo: 'FuenteRegistrada' }>;
 export type ProductorCola = { send(body: unknown, options: { contentType: 'json' }): Promise<unknown> };
 export type MensajeCola = { body: unknown; attempts: number; ack(): void; retry(options: { delaySeconds: number }): void };
 export type ConsumidorEvento = (evento: EventoPublicado) => Promise<'PROCESADO' | 'DUPLICADO' | 'IGNORADO'>;
@@ -47,7 +56,7 @@ export async function consumirLote(
       const resultado = await consumir(mensaje.body as EventoCola);
       if (resultado === 'IGNORADO') throw new Error('CONSUMIDOR_SIN_RUTA');
       mensaje.ack(); // Solo después del COMMIT del inbox + índice, incluido el caso DUPLICADO.
-      registrar('info', 'colas.procesado', { modulo: 'M6', operacion: validado.data.id, resultado });
+      registrar('info', 'colas.procesado', { modulo: MODULO_DE[validado.data.tipo], operacion: validado.data.id, resultado });
     } catch (error) {
       const codigo = codigoDefinitivo(error);
       if (codigo) {
@@ -56,7 +65,7 @@ export async function consumirLote(
           const referencia = z.object({ id: z.uuid() }).safeParse(mensaje.body);
           await dlq.send({ version: 1, codigo, eventId: referencia.success ? referencia.data.id : null, ...(validado.success ? { evento: mensaje.body } : {}) }, { contentType: 'json' });
           mensaje.ack();
-          registrar('error', 'colas.dlq', { modulo: 'M6', codigo, resultado: 'DEFINITIVO' });
+          registrar('error', 'colas.dlq', { modulo: validado.success ? MODULO_DE[validado.data.tipo] : undefined, codigo, resultado: 'DEFINITIVO' });
           continue;
         } catch {
           // DLQ inaccesible: no ACK; Queues conserva el original y aplica su límite de reintentos.
@@ -65,7 +74,7 @@ export async function consumirLote(
       }
       mensaje.retry({ delaySeconds: esperaReintento(mensaje.attempts, error, azar) });
       registrar(mensaje.attempts >= 4 ? 'error' : 'warn', 'colas.reintento', {
-        modulo: 'M6', operacion: validado.success ? validado.data.id : undefined,
+        modulo: validado.success ? MODULO_DE[validado.data.tipo] : undefined, operacion: validado.success ? validado.data.id : undefined,
         codigo: codigo ?? 'PROCESAMIENTO_FALLIDO', resultado: mensaje.attempts >= 4 ? 'DLQ' : 'REINTENTO',
       });
       // max_retries=3 mueve el original a la DLQ al fallar la cuarta entrega. Nunca republicar desde aquí.

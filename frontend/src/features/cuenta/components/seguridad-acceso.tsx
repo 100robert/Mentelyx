@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiCliente, ErrorApi, mensajeDeError } from '@/lib/api-cliente';
 
@@ -15,16 +15,50 @@ function MensajeAviso({ aviso }: { aviso: Aviso }) {
   );
 }
 
+/** Resultado de abrir el enlace del correo (`/configuracion?correo=…`). */
+export type ResultadoEnlaceCorreo = 'verificado' | 'enlace-invalido' | 'enlace-vencido';
+
+type EstadoVerificacion = {
+  verificado: boolean;
+  ultimoAviso: { estado: 'PENDIENTE' | 'ENVIADO' | 'USADO' | 'INVALIDADO' | 'FALLIDO'; creadoEn: string; enviadoEn: string | null; venceEn: string | null } | null;
+  reenvio: { permitido: true } | { permitido: false; reintentarEnSegundos: number };
+};
+
+/** «45 s», «3 min», «19 h»: para decir cuánto falta antes de pedir otro enlace. */
+const duracion = (seg: number) => (seg < 60 ? `${Math.ceil(seg)} s` : seg < 3600 ? `${Math.ceil(seg / 60)} min` : `${Math.ceil(seg / 3600)} h`);
+
+const AVISO_RESULTADO: Record<ResultadoEnlaceCorreo, NonNullable<Aviso>> = {
+  verificado: { tipo: 'ok', texto: 'Listo: verificamos tu correo.' },
+  'enlace-invalido': { tipo: 'error', texto: 'Ese enlace ya no sirve: se usó antes o pediste otro después. Pide uno nuevo.' },
+  'enlace-vencido': { tipo: 'error', texto: 'Ese enlace venció (dura 24 horas). Pide uno nuevo.' },
+};
+
 /**
- * Verificación del correo (RF-02). Envía un enlace de un solo uso al correo de la cuenta; la cuenta queda verificada
- * solo al abrirlo. Si el proveedor de correo no está configurado, la API responde 503 y se dice tal cual.
+ * Verificación del correo (RF-02; ADR-096). Pide un enlace de un solo uso que vence en 24 h; el correo sale en segundo
+ * plano y la cuenta queda verificada solo al abrirlo. Pedir otro invalida el anterior (uno por minuto, cinco al día).
  */
-export function VerificacionCorreo({ verificado, resultado }: { verificado: boolean; resultado?: 'verificado' | 'enlace-invalido' | undefined }) {
+export function VerificacionCorreo({ verificado, resultado }: { verificado: boolean; resultado?: ResultadoEnlaceCorreo | undefined }) {
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<Aviso>(
-    resultado === 'verificado' ? { tipo: 'ok', texto: 'Listo: verificamos tu correo.' } : resultado === 'enlace-invalido' ? { tipo: 'error', texto: 'El enlace no es válido o venció. Pide uno nuevo.' } : null,
-  );
-  if (verificado) {
+  const [aviso, setAviso] = useState<Aviso>(resultado ? AVISO_RESULTADO[resultado] : null);
+  const [ultimo, setUltimo] = useState<EstadoVerificacion['ultimoAviso']>(null);
+  const [yaVerificado, setYaVerificado] = useState(verificado);
+
+  useEffect(() => {
+    if (verificado) return;
+    let vigente = true;
+    apiCliente<EstadoVerificacion>('/auth/correo/verificacion')
+      .then((e) => {
+        if (!vigente) return;
+        setUltimo(e.ultimoAviso);
+        if (e.verificado) setYaVerificado(true);
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [verificado]);
+
+  if (yaVerificado) {
     return (
       <div className="ajustes-fila">
         <p>
@@ -34,9 +68,15 @@ export function VerificacionCorreo({ verificado, resultado }: { verificado: bool
       </div>
     );
   }
+  const fallido = ultimo?.estado === 'FALLIDO' && !aviso;
   return (
     <div className="ajustes-fila">
-      <p>Tu correo aún no está verificado. Te enviaremos un enlace que vence en una hora.</p>
+      <p>Tu correo aún no está verificado. Te enviaremos un enlace que sirve una sola vez y vence en 24 horas.</p>
+      {fallido ? (
+        <p role="alert" className="campo-error">
+          No pudimos entregar el último enlace a tu correo. Revisa que la dirección sea correcta y pide otro.
+        </p>
+      ) : null}
       <button
         type="button"
         className="boton boton-secundario"
@@ -46,10 +86,24 @@ export function VerificacionCorreo({ verificado, resultado }: { verificado: bool
           setEnviando(true);
           setAviso(null);
           try {
-            await apiCliente('/auth/correo/verificacion', { metodo: 'POST' });
-            setAviso({ tipo: 'ok', texto: 'Te enviamos el enlace. Revisa tu bandeja de entrada (y la de spam).' });
+            const r = await apiCliente<{ estado: 'SOLICITADO' | 'YA_VERIFICADO' }>('/auth/correo/verificacion', { metodo: 'POST' });
+            if (r.estado === 'YA_VERIFICADO') {
+              setYaVerificado(true);
+              setAviso({ tipo: 'ok', texto: 'Tu correo ya estaba verificado.' });
+            } else {
+              setUltimo(null);
+              setAviso({ tipo: 'ok', texto: 'Te enviamos el enlace. Llega en unos minutos: revisa tu bandeja de entrada (y la de spam). Si pediste otro antes, ese ya no sirve.' });
+            }
           } catch (e) {
-            setAviso({ tipo: 'error', texto: e instanceof ErrorApi && e.estado === 503 ? 'El envío de correos aún no está disponible. Tu correo sigue sin verificar.' : mensajeDeError(e) });
+            const espera = e instanceof ErrorApi && e.code === 'LIMITE_TASA' ? Number(e.details?.reintentarEnSeg) : NaN;
+            setAviso({
+              tipo: 'error',
+              texto: Number.isFinite(espera) && espera > 0
+                ? `Ya te enviamos un enlace hace poco. Podrás pedir otro en ${duracion(espera)}.`
+                : e instanceof ErrorApi && e.estado === 503
+                  ? 'No pudimos registrar el envío en este momento. Tu correo sigue sin verificar; inténtalo en unos minutos.'
+                  : mensajeDeError(e),
+            });
           } finally {
             setEnviando(false);
           }

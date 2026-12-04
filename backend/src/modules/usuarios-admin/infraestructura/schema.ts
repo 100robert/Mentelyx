@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgSchema, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, char, check, index, integer, jsonb, pgSchema, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { crearTablasMensajeria } from '../../../shared/bd/mensajeria';
 
 /**
@@ -163,6 +163,36 @@ export const userAcademicProfiles = m1Users.table(
     check('user_academic_profiles_age_ck', sql`${t.ageCondition} in ('MENOR', 'ADULTO')`),
     check('user_academic_profiles_source_ck', sql`${t.verificationSource} in ('DECLARACION', 'CONSENTIMIENTO_PARENTAL', 'DOCUMENTO_VERIFICADO')`),
     check('user_academic_profiles_verified_ck', sql`(${t.verificationSource} = 'DECLARACION') = (${t.verifiedAt} is null)`),
+  ],
+);
+
+/**
+ * Avisos de verificación del correo (RF-02; seguridad, sección 3.3; ADR-096). Cada solicitud es un aviso: la cola solo
+ * transporta su id. El token aleatorio se crea al entregar el correo y aquí solo queda su SHA-256; se consume una vez
+ * (USADO), vence a las 24 h y queda INVALIDADO al pedir otro o si el correo de la cuenta cambia.
+ */
+export const emailVerificationRequests = m1Users.table(
+  'email_verification_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    status: text('status').notNull().default('PENDIENTE'),
+    tokenHash: char('token_hash', { length: 64 }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    failureCode: text('failure_code'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: ahora('created_at'),
+  },
+  (t) => [
+    uniqueIndex('evr_token_hash_uq').on(t.tokenHash),
+    index('evr_usuario_creado_idx').on(t.userId, t.createdAt),
+    check('evr_status_ck', sql`${t.status} in ('PENDIENTE', 'ENVIADO', 'USADO', 'INVALIDADO', 'FALLIDO')`),
+    check('evr_token_ck', sql`${t.status} not in ('ENVIADO', 'USADO') or (${t.tokenHash} is not null and ${t.expiresAt} is not null)`),
+    check('evr_uso_ck', sql`(${t.status} = 'USADO') = (${t.usedAt} is not null)`),
   ],
 );
 

@@ -5,24 +5,9 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
 import { TipoCuenta } from '@mentelyx/contratos';
 import type { BdDrizzle } from '../../../shared/bd/conexion';
 import { CredencialesInvalidas, RegistroRechazado, type AutenticacionPort, type Cuenta, type SesionActiva, type SesionVigente } from '../dominio/autenticacion.port';
-import type { CorreoPort } from '../dominio/correo.port';
 import { authAccounts, authRateLimits, authVerifications, userSessions, userTwoFactors, users } from './schema';
 
 export type ConfigAuth = { secret: string; baseURL: string; origenesConfiables?: string[]; produccion: boolean };
-/** Enlace público de verificación (lo atiende `GET /api/v1/auth/correo/verificar` a través del frontend). */
-export const enlaceVerificacion = (baseURL: string, token: string) => `${new URL(baseURL).origin}/api/v1/auth/correo/verificar?token=${encodeURIComponent(token)}`;
-
-function mensajeVerificacion(nombre: string, enlace: string) {
-  const texto = `Hola, ${nombre}:
-
-Confirma que este correo es tuyo para usar Mentelyx:
-${enlace}
-
-El enlace vence en una hora. Si no creaste una cuenta, ignora este mensaje.`;
-  const seguro = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const html = `<p>Hola, ${seguro(nombre)}:</p><p>Confirma que este correo es tuyo para usar Mentelyx.</p><p><a href="${seguro(enlace)}">Verificar mi correo</a></p><p>El enlace vence en una hora. Si no creaste una cuenta, ignora este mensaje.</p>`;
-  return { asunto: 'Verifica tu correo en Mentelyx', texto, html };
-}
 
 const SIETE_DIAS = 60 * 60 * 24 * 7;
 
@@ -30,7 +15,7 @@ const SIETE_DIAS = 60 * 60 * 24 * 7;
  * Better Auth con su adaptador Drizzle sobre el mismo esquema (ADR-075; seguridad, sección 3).
  * Sesiones solo en SQL; límite propio de M1 antes de auth.api; Better Auth no rastrea IP; cookies Secure fuera de desarrollo.
  */
-export function crearBetterAuth(db: BdDrizzle, config: ConfigAuth, correo: CorreoPort) {
+export function crearBetterAuth(db: BdDrizzle, config: ConfigAuth) {
   return betterAuth({
     appName: 'Mentelyx',
     secret: config.secret,
@@ -45,15 +30,8 @@ export function crearBetterAuth(db: BdDrizzle, config: ConfigAuth, correo: Corre
     emailAndPassword: { enabled: true, autoSignIn: true },
     // ADR-099: el tipo de cuenta lo fija M1 (nunca el cliente); Better Auth solo lo devuelve con la sesión.
     user: { additionalFields: { accountType: { type: 'string', required: false, defaultValue: 'ESTUDIANTE', input: false } } },
-    // Verificación de correo (RF-02): solo se envía el enlace; la cuenta queda verificada al consumirlo.
-    emailVerification: {
-      sendOnSignUp: false,
-      autoSignInAfterVerification: false,
-      expiresIn: 3600,
-      sendVerificationEmail: async ({ user, token }) => {
-        await correo.enviar({ para: user.email, ...mensajeVerificacion(user.name, enlaceVerificacion(config.baseURL, token)) });
-      },
-    },
+    // La verificación del correo no usa el JWT de la biblioteca (reutilizable mientras no vence): M1 emite su propio token
+    // de un solo uso y lo entrega por outbox y cola (verificacion-correo.use-cases.ts, ADR-096).
     // Segundo factor TOTP (ADR-099, nota 5): obligatorio para administrar; el código se confirma antes de activarlo.
     plugins: [twoFactor({ issuer: 'Mentelyx', skipVerificationOnEnable: false })],
     session: { expiresIn: SIETE_DIAS, cookieCache: { enabled: false } },
@@ -154,22 +132,6 @@ export class BetterAuthAdapter implements AutenticacionPort {
     await this.auth.api.revokeSessions({ headers: vigente });
     const { headers } = await this.auth.api.signOut({ headers: vigente, returnHeaders: true }).catch(() => ({ headers: rotadas }));
     return { cabeceras: headers };
-  }
-
-  async enviarVerificacionCorreo(entrada: Headers) {
-    const sesion = await this.obtenerSesion(entrada);
-    if (!sesion || sesion.correoVerificado) return;
-    await this.auth.api.sendVerificationEmail({ body: { email: sesion.correo }, headers: entrada });
-  }
-
-  async verificarCorreo(token: string) {
-    try {
-      await this.auth.api.verifyEmail({ query: { token } });
-      return true;
-    } catch (e) {
-      if (e instanceof APIError) return false;
-      throw e;
-    }
   }
 
   async cerrarSesion(entrada: Headers) {

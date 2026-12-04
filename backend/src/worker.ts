@@ -17,7 +17,7 @@ function crearInfra(env: Env) {
   // El driver se carga solo si la petición usa MongoDB (conversaciones del Tutor): menos trabajo en el arranque en frío.
   const mongo = clienteMongoPerezoso(async () => new (await import('mongodb')).MongoClient(entorno.MONGODB_URL, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 }), entorno.MONGODB_DB);
   const tareas: Promise<unknown>[] = [];
-  const { app, m2, m4, m6 } = crearApp(entorno, conexion, {
+  const { app, m1, m2, m4, m6 } = crearApp(entorno, conexion, {
     almacen: new R2AlmacenObjetos(env.ARCHIVOS),
     documentosHabilitacion: new R2Documentos(env.ARCHIVOS),
     mongo: mongo.db,
@@ -32,18 +32,21 @@ function crearInfra(env: Env) {
     await Promise.allSettled(tareas);
     await Promise.allSettled([conexion.cerrar(), mongo.cerrar()]);
   };
-  return { app, m2, m4, m6, cerrar };
+  return { app, m1, m2, m4, m6, cerrar };
 }
+
+const resumen = (r: { publicados: number; fallidos: number }) => `${r.publicados}/${r.fallidos}`;
 
 /**
  * Entrada de Cloudflare Workers. Conexión por petición (infraestructura, sección 1). El cron reintenta los eventos
- * pendientes del outbox de M2 (entrega al menos una vez); el consumidor de M6 es idempotente.
+ * pendientes de los outbox de M1 y M2 (entrega al menos una vez); los consumidores de M1 y M6 son idempotentes.
  */
 export default {
   async queue(batch, env): Promise<void> {
-    const { m6, cerrar } = crearInfra(env);
+    const { m1, m6, cerrar } = crearInfra(env);
     try {
-      await consumirLote(batch.messages, m6.consumirEvento, env.COLA_TRANSVERSAL_DLQ);
+      // Una sola cola transversal: cada tipo de evento va al consumidor de su módulo.
+      await consumirLote(batch.messages, (e) => (e.tipo === 'CorreoVerificacionSolicitado' ? m1.consumirEvento(e) : m6.consumirEvento(e)), env.COLA_TRANSVERSAL_DLQ);
     } finally {
       await cerrar();
     }
@@ -57,13 +60,14 @@ export default {
     }
   },
   async scheduled(_evento, env, ctx): Promise<void> {
-    const { m2, m4, cerrar } = crearInfra(env);
-    ctx.waitUntil(
-      Promise.allSettled([
-        m2.publicarEventos().then((r) => registrar('info', 'outbox.relay', { modulo: 'M2', resultado: `${r.publicados}/${r.fallidos}` })),
-        // Documentos de habilitación con el plazo de conservación vencido (API 4.5: 90 días tras la decisión final).
-        m4.purgarDocumentos().then((n) => registrar('info', 'habilitacion.purga', { modulo: 'M4', resultado: String(n) })),
-      ]).finally(cerrar),
-    );
+    const { m1, m2, m4, cerrar } = crearInfra(env);
+    // Cada tarea corre aparte: si una falla (aunque sea al arrancar), las demás siguen.
+    const tareas: Array<() => Promise<void>> = [
+      async () => registrar('info', 'outbox.relay', { modulo: 'M1', resultado: resumen(await m1.publicarEventos()) }),
+      async () => registrar('info', 'outbox.relay', { modulo: 'M2', resultado: resumen(await m2.publicarEventos()) }),
+      // Documentos de habilitación con el plazo de conservación vencido (API 4.5: 90 días tras la decisión final).
+      async () => registrar('info', 'habilitacion.purga', { modulo: 'M4', resultado: String(await m4.purgarDocumentos()) }),
+    ];
+    ctx.waitUntil(Promise.allSettled(tareas.map((t) => t())).finally(cerrar));
   },
 } satisfies ExportedHandler<Env>;

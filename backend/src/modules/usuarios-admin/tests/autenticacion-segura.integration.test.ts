@@ -17,7 +17,7 @@ function appNueva() {
   app.use('*', verificarOrigen(['http://localhost']), csrf.verificar);
   app.onError(manejarErrores);
   app.get('/auth/csrf', csrf.emitir);
-  app.route('/', crearModuloUsuariosAdmin({ db: conexion.db, auth: config, correo: new CorreoConsolaDesarrollo(), alRegistrarDocente: async () => {} }).rutas);
+  app.route('/', crearModuloUsuariosAdmin({ db: conexion.db, auth: config, correo: new CorreoConsolaDesarrollo(), alRegistrarDocente: async () => {}, entregarEventos: async () => {}, segundoPlano: () => {} }).rutas);
   return app;
 }
 async function proteccion(cookie = '', ip = '198.51.100.42') {

@@ -18,6 +18,8 @@ vi.mock('../src/app', () => ({
   EntornoApp: { parse: () => ({ MONGODB_URL: 'mongodb://localhost', MONGODB_DB: 'colas_pruebas' }) },
   crearApp: (_entorno: unknown, _conexion: unknown, infra: { entregarEventos: (e: EventoPublicado) => Promise<void> }) => ({
     app: {},
+    m1: { publicarEventos: async () => ({ publicados: 0, fallidos: 0 }), consumirEvento: estado.consumir },
+    m4: { purgarDocumentos: async () => 0 },
     m2: { publicarEventos: async () => { await infra.entregarEventos(estado.evento!); return { publicados: 1, fallidos: 0 }; } },
     m6: { consumirEvento: estado.consumir },
   }),

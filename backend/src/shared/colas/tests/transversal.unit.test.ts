@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorAplicacion } from '../../errores';
-import { consumirLote, crearPublicadorCola, esperaReintento, type EventoCola } from '../transversal';
+import { consumirLote, crearPublicadorCola, esperaReintento, type EventoFuenteRegistrada } from '../transversal';
 
-const evento = (): EventoCola => ({ id: crypto.randomUUID(), tipo: 'FuenteRegistrada', payload: {
+const evento = (): EventoFuenteRegistrada => ({ id: crypto.randomUUID(), tipo: 'FuenteRegistrada', payload: {
   contentId: crypto.randomUUID(), version: 1, propietarioId: crypto.randomUUID(), espacioId: crypto.randomUUID(), titulo: 'Fotosíntesis', formato: 'TXT',
 } });
 const mensaje = (body: unknown = evento(), attempts = 1) => ({ body, attempts, ack: vi.fn(), retry: vi.fn() });

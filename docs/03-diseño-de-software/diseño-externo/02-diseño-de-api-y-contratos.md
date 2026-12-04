@@ -95,7 +95,9 @@
 
 | Método | Ruta | Actor / Permiso | Caso de uso | Descripción |
 |---|---|---|---|---|
-| `POST` | `/api/v1/auth/correo/verificar` | Público (con token) | `VerificarCorreoUseCase` | Confirma el correo con un token de un solo uso (RF-02) |
+| `POST` | `/api/v1/auth/correo/verificacion` | Autenticado; CSRF | `SolicitarVerificacionUseCase` | Responde `202 {estado: SOLICITADO \| YA_VERIFICADO}`. Registra el aviso y el evento `CorreoVerificacionSolicitado {avisoId}` en el outbox de M1 en la misma transacción; Resend lo envía desde la cola transversal (ADR-096). Invalida los enlaces anteriores. Límite: un envío por minuto y cinco cada 24 h por cuenta; si se excede, `429 LIMITE_TASA` con `Retry-After` (RF-02) |
+| `GET` | `/api/v1/auth/correo/verificacion` | Autenticado | `EstadoVerificacionUseCase` | `{verificado, ultimoAviso{estado, creadoEn, enviadoEn, venceEn}, reenvio}`; `estado` ∈ `PENDIENTE`, `ENVIADO`, `USADO`, `INVALIDADO`, `FALLIDO` |
+| `GET` | `/api/v1/auth/correo/verificar?token=` | Público (con token) | `VerificarCorreoUseCase` | Token aleatorio de 256 bits, de un solo uso, que vence a las 24 h; solo se guarda su SHA-256. Responde `302` a `/configuracion?correo=verificado\|enlace-invalido\|enlace-vencido` con `Referrer-Policy: no-referrer` (RF-02) |
 | `POST` | `/api/v1/auth/recuperacion` | Público | `SolicitarRecuperacionUseCase` | Siempre responde `202`, sin revelar si el correo existe |
 | `POST` | `/api/v1/auth/recuperacion/confirmar` | Público (con token) | `ConfirmarRecuperacionUseCase` | Nueva contraseña; revoca las demás sesiones |
 | `PATCH` | `/api/v1/usuarios/me` | Autenticado | `ActualizarPerfilPropioUseCase` | Datos de perfil editables. No cambia el tipo de cuenta ni la modalidad (que tiene su propio procedimiento) |

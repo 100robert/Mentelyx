@@ -41,10 +41,6 @@ export interface AutenticacionPort {
   sesiones(entrada: Headers): Promise<SesionActiva[]>;
   /** Revoca una sesión propia por su id (nunca expone ni recibe tokens). `false` si no es de la cuenta. */
   revocarSesion(entrada: Headers, sesionId: string): Promise<boolean>;
-  /** Envía el enlace de verificación al correo de la sesión (Better Auth + CorreoPort). */
-  enviarVerificacionCorreo(entrada: Headers): Promise<void>;
-  /** Consume el token del enlace. `false` si es inválido o venció. */
-  verificarCorreo(token: string): Promise<boolean>;
 }
 
 /** Tipo de cuenta y datos que necesitan otros módulos (M4, M5) sin acceder a las tablas de M1. */

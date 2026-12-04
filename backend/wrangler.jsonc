@@ -146,7 +146,9 @@
         "PRESUPUESTO_IA_MENSUAL_USD": "5",
         "PRESUPUESTO_IA_TOPE_USD": "5",
         // Culqi TEST: las llaves de prueba se incorporan al mismo release con `wrangler versions upload --secrets-file`.
-        "PAGOS_MODO": "test"
+        "PAGOS_MODO": "test",
+        // Correo transaccional (ADR-096): subdominio verificado en Resend (São Paulo). RESEND_API_KEY es un secreto.
+        "CORREO_REMITENTE": "Mentelyx <notificaciones@correo.mentelyx.org.pe>"
       }
     }
   }

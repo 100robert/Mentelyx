@@ -24,13 +24,15 @@ const documentos = new MemoriaDocumentos();
 const correos: MensajeCorreo[] = [];
 const correo: CorreoPort = { enviar: async (m) => void correos.push(m) };
 let reloj = new Date('2026-12-04T15:00:00.000Z');
+/** Tareas en segundo plano (en producción, `waitUntil`). */
+const enCurso: Promise<unknown>[] = [];
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 9, 9]);
 const CONTRASENA = 'clave-de-prueba-123';
 
 const app = () =>
-  crearApp(EntornoApp.parse(base), conexion, { almacen: new MemoriaAlmacenObjetos(), mongo: async () => { throw new Error('sin mongo'); }, segundoPlano: () => {}, documentosHabilitacion: documentos, correo, ahora: () => reloj });
+  crearApp(EntornoApp.parse(base), conexion, { almacen: new MemoriaAlmacenObjetos(), mongo: async () => { throw new Error('sin mongo'); }, segundoPlano: (t) => void enCurso.push(t), documentosHabilitacion: documentos, correo, ahora: () => reloj });
 
 type R = { estado: number; cuerpo: { ok: boolean; data: any; error?: { code: string } }; cookies: string; cabeceras: Headers; bytes: Uint8Array }; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function pedir(ruta: string, init: { method?: string; json?: unknown; form?: FormData; cookie?: string } = {}): Promise<R> {
@@ -59,7 +61,10 @@ async function registrar(datos: Record<string, unknown>) {
 }
 
 async function verificarCorreo(cookie: string, correoCuenta: string) {
-  expect((await pedir('/auth/correo/verificacion', { method: 'POST', cookie })).estado).toBe(200);
+  expect((await pedir('/auth/correo/verificacion', { method: 'POST', cookie })).estado).toBe(202);
+  // Entrega asíncrona (ADR-096): el relay de M1 que dispara la solicitud publica el aviso y su consumidor envía el correo.
+  await Promise.all(enCurso.splice(0));
+  await app().m1.publicarEventos();
   const m = correos.findLast((x) => x.para === correoCuenta)!;
   const enlace = new URL(/https?:\/\/\S+/.exec(m.texto)![0]);
   const r = await pedir(`${enlace.pathname.replace('/api/v1', '')}${enlace.search}`);
@@ -129,6 +134,7 @@ beforeAll(async () => {
   admin = await superadministrador();
 });
 afterAll(async () => {
+  await Promise.allSettled(enCurso);
   await conexion?.cerrar();
 });
 

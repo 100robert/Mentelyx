@@ -29,6 +29,11 @@ const CodigoIngreso = z.strictObject({ codigo: z.string().trim().regex(/^(\d{6}|
 // API 12.3: la sesión incluye nombre y correo para la cabecera y la configuración (sin consultar otra ruta).
 const Sesion = z.strictObject({ usuarioId: z.uuid(), expiraEn: z.iso.datetime(), nombre: z.string(), correo: z.string(), correoVerificado: z.boolean(), tipoCuenta: TipoCuenta, mfa: z.boolean() });
 const json = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json': { schema } } });
+const EstadoVerificacionCorreo = z.strictObject({
+  verificado: z.boolean(),
+  ultimoAviso: z.strictObject({ estado: z.enum(['PENDIENTE', 'ENVIADO', 'USADO', 'INVALIDADO', 'FALLIDO']), creadoEn: z.iso.datetime(), enviadoEn: z.iso.datetime().nullable(), venceEn: z.iso.datetime().nullable() }).nullable(),
+  reenvio: z.union([z.strictObject({ permitido: z.literal(true) }), z.strictObject({ permitido: z.literal(false), reintentarEnSegundos: z.number().int().nonnegative() })]),
+});
 
 const rutas = {
   registro: createRoute({
@@ -75,13 +80,22 @@ const rutas = {
   enviarVerificacion: createRoute({
     method: 'post',
     path: '/auth/correo/verificacion',
-    responses: { 200: { description: 'Enlace enviado (o el correo ya estaba verificado)', ...json(exito(z.strictObject({ enviado: z.literal(true) }))) }, 401: { description: 'Sin sesión', ...json(Fallo) }, 429: { description: 'Límite de intentos', ...json(Fallo) }, 503: { description: 'Proveedor de correo no disponible', ...json(Fallo) } },
+    responses: {
+      202: { description: 'Aviso registrado: el correo se entrega en segundo plano (o el correo ya estaba verificado)', ...json(exito(z.strictObject({ estado: z.enum(['SOLICITADO', 'YA_VERIFICADO']) }))) },
+      401: { description: 'Sin sesión', ...json(Fallo) },
+      429: { description: 'LIMITE_TASA: un enlace por minuto y cinco en 24 h (con Retry-After)', ...json(Fallo) },
+    },
+  }),
+  estadoVerificacion: createRoute({
+    method: 'get',
+    path: '/auth/correo/verificacion',
+    responses: { 200: { description: 'Estado de la verificación y del último aviso (sin el enlace)', ...json(exito(EstadoVerificacionCorreo)) }, 401: { description: 'Sin sesión', ...json(Fallo) } },
   }),
   verificarCorreo: createRoute({
     method: 'get',
     path: '/auth/correo/verificar',
-    request: { query: z.object({ token: z.string().min(10).max(2048) }) },
-    responses: { 302: { description: 'Redirige a Configuración con el resultado' } },
+    request: { query: z.object({ token: z.string().min(1).max(256) }) },
+    responses: { 302: { description: 'Redirige a Configuración con el resultado (verificado, enlace-invalido o enlace-vencido)' } },
   }),
   logout: createRoute({ method: 'post', path: '/auth/logout', responses: { 200: { description: 'Sesión cerrada', ...json(exito(z.strictObject({}))) } } }),
   sesion: createRoute({
@@ -98,6 +112,12 @@ function copiarCabeceras(origen: Headers, destino: Headers) {
 
 export type DepsRutasAuth = {
   cuentas: CuentasRepositorio;
+  /** Verificación del correo propia de M1 (token de un solo uso; entrega por outbox y cola, ADR-096). */
+  verificacion: {
+    solicitar: (usuarioId: string) => Promise<{ estado: 'SOLICITADO' | 'YA_VERIFICADO' }>;
+    estado: (usuarioId: string) => Promise<z.infer<typeof EstadoVerificacionCorreo>>;
+    confirmar: (token: string) => Promise<'verificado' | 'enlace-invalido' | 'enlace-vencido'>;
+  };
   /** M4 crea el perfil docente con la modalidad elegida (enlace de composición; M1 no importa M4). */
   alRegistrarDocente: (usuarioId: string, modalidad: ModalidadDocente) => Promise<void>;
 };
@@ -189,18 +209,26 @@ export function crearRutasAuth(auth: AutenticacionPort, limite: LimiteAutenticac
   app.openapi(rutas.enviarVerificacion, async (c) => {
     const sesion = await auth.obtenerSesion(c.req.raw.headers);
     if (!sesion) return responderFallo(c, 'NO_AUTENTICADO', 'Inicia sesión para continuar.') as never;
-    // Mismo límite que el ingreso: evita usar la cuenta para enviar correos en masa.
+    // Mismo límite que el ingreso (por correo e IP) además del de reenvíos por cuenta: evita enviar correos en masa.
     await limite.consumir(sesion.correo, c.req.header('cf-connecting-ip'));
-    await auth.enviarVerificacionCorreo(c.req.raw.headers);
+    const r = await deps.verificacion.solicitar(sesion.usuarioId);
     c.header('Cache-Control', 'private, no-store');
-    return responderOk(c, { enviado: true as const }) as never;
+    return responderOk(c, { estado: r.estado }, 202) as never;
+  });
+
+  app.openapi(rutas.estadoVerificacion, async (c) => {
+    const sesion = await auth.obtenerSesion(c.req.raw.headers);
+    if (!sesion) return responderFallo(c, 'NO_AUTENTICADO', 'Inicia sesión para continuar.') as never;
+    c.header('Cache-Control', 'private, no-store');
+    return responderOk(c, await deps.verificacion.estado(sesion.usuarioId)) as never;
   });
 
   app.openapi(rutas.verificarCorreo, async (c) => {
-    const valido = await auth.verificarCorreo(c.req.valid('query').token);
+    const resultado = await deps.verificacion.confirmar(c.req.valid('query').token);
     c.header('Cache-Control', 'private, no-store');
+    // El token va en la URL: que no salga en el Referer de la página siguiente (seguridad, sección 3.3).
     c.header('Referrer-Policy', 'no-referrer');
-    return c.redirect(`/configuracion?correo=${valido ? 'verificado' : 'enlace-invalido'}`, 302) as never;
+    return c.redirect(`/configuracion?correo=${resultado}`, 302) as never;
   });
 
   app.openapi(rutas.logout, async (c) => {

@@ -90,7 +90,7 @@ export default async function Configuracion({ searchParams }: { searchParams: Pr
           <BotonSalir />
         </p>
         <h3 className="titulo-sub">Correo</h3>
-        <VerificacionCorreo verificado={cuenta.datos?.correoVerificado ?? false} resultado={resultadoCorreo === 'verificado' || resultadoCorreo === 'enlace-invalido' ? resultadoCorreo : undefined} />
+        <VerificacionCorreo verificado={cuenta.datos?.correoVerificado ?? false} resultado={resultadoCorreo === 'verificado' || resultadoCorreo === 'enlace-invalido' || resultadoCorreo === 'enlace-vencido' ? resultadoCorreo : undefined} />
         <h3 className="titulo-sub">Verificación en dos pasos</h3>
         <SegundoFactorCuenta activo={cuenta.datos?.mfa ?? false} obligatorio={cuenta.datos?.tipoCuenta === 'SUPERADMIN'} />
         <SeguridadCuenta sesiones={sesiones.datos ?? []} />

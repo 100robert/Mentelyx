@@ -164,7 +164,19 @@ function documentosEnMemoria(e: EntornoApp['ENTORNO']) {
 export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 'pool'>, infra: InfraestructuraApp) {
   // Enlace tardío M1 → M4: al registrarse una cuenta Docente, M4 crea su perfil (M1 no importa M4).
   const enlaceM4: { m4?: ModuloDocentesClases } = {};
+  // Enlaces tardíos: M2 ↔ M6 (lectura de fuentes y títulos de sesiones) y M2 ↔ M3 (carpetas y títulos de preparaciones).
+  const enlace: { m6?: ModuloTutorIaRag; m3?: ModuloEvaluacionesAprendizaje } = {};
+  // Sin Queues (pruebas y desarrollo en Node), cada evento va directo a su consumidor, igual que lo enruta worker.queue().
+  const entregarEventos: Entregador =
+    infra.entregarEventos ??
+    (async (evento) => {
+      if (evento.tipo === 'CorreoVerificacionSolicitado') await m1.consumirEvento(evento);
+      else await enlace.m6!.consumirEvento(evento);
+    });
   const m1 = crearModuloUsuariosAdmin({
+    entregarEventos,
+    segundoPlano: infra.segundoPlano,
+    ...(infra.ahora ? { ahora: infra.ahora } : {}),
     correo: infra.correo ?? crearCorreo({ entorno: entorno.ENTORNO, apiKey: entorno.RESEND_API_KEY, remitente: entorno.CORREO_REMITENTE }),
     alRegistrarDocente: (usuarioId, modalidad) => enlaceM4.m4!.crearPerfilDocente(usuarioId, modalidad),
     db: conexion.db,
@@ -184,17 +196,13 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
     ...(infra.reloj ? { reloj: infra.reloj } : {}),
   });
 
-  // Enlaces tardíos: M2 ↔ M6 (lectura de fuentes y títulos de sesiones) y M2 ↔ M3 (carpetas y títulos de preparaciones).
-  const enlace: { m6?: ModuloTutorIaRag; m3?: ModuloEvaluacionesAprendizaje } = {};
   const m2 = crearModuloCursosContenidos({
     db: conexion.db,
     resolverActor: m1.resolverActor,
     almacen: infra.almacen,
     recursos: m5.recursosDePlan('M2'),
     estadoLectura: (ids) => enlace.m6!.estadoLectura(ids),
-    entregarEventos: infra.entregarEventos ?? (async (evento) => {
-      await enlace.m6!.consumirEvento(evento);
-    }),
+    entregarEventos,
     segundoPlano: infra.segundoPlano,
     resumenesExternos: {
       SESION: (actorId, ids) => enlace.m6!.resumenSesiones(actorId, ids),

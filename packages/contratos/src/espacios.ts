@@ -60,3 +60,10 @@ export const FuenteRegistrada = z.strictObject({
   formato: FormatoFuenteTexto,
 });
 export type FuenteRegistrada = z.infer<typeof FuenteRegistrada>;
+
+/**
+ * Evento de M1 (outbox) que consume el propio M1 para entregar el correo de verificación (ADR-096). Solo lleva el id del
+ * aviso: ni el destinatario ni el enlace con su token viajan por la cola, la DLQ o los registros.
+ */
+export const CorreoVerificacionSolicitado = z.strictObject({ avisoId: z.uuid() });
+export type CorreoVerificacionSolicitado = z.infer<typeof CorreoVerificacionSolicitado>;
