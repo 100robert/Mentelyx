@@ -1,107 +1,107 @@
 {
   "base": "https://mentelyx.org.pe",
-  "fecha": "2026-12-04T12:44:12.360Z",
+  "fecha": "2026-12-04T13:22:32.477Z",
   "resultados": [
     {
       "paso": "Registro de estudiante (universitario adulto)",
       "resultado": "OK",
-      "ms": 8110,
+      "ms": 3456,
       "detalle": "201 · sesión ESTUDIANTE · correo sin verificar"
     },
     {
       "paso": "Registro de docente (modalidad libre)",
       "resultado": "OK",
-      "ms": 3725,
+      "ms": 3742,
       "detalle": "201 · sesión DOCENTE · perfil LIBRE"
     },
     {
       "paso": "Registro rechazado: docente menor de edad (422) y SUPERADMIN (400)",
       "resultado": "OK",
-      "ms": 742,
+      "ms": 757,
       "detalle": "menor 422 EDAD_INSUFICIENTE_DOCENTE · SUPERADMIN 400"
     },
     {
       "paso": "Cierre e inicio de sesión del estudiante",
       "resultado": "OK",
-      "ms": 3999,
+      "ms": 3428,
       "detalle": "login 200 · ESTUDIANTE"
     },
     {
       "paso": "Cierre e inicio de sesión del docente",
       "resultado": "OK",
-      "ms": 4501,
+      "ms": 3368,
       "detalle": "login 200 · DOCENTE"
     },
     {
       "paso": "Habilitación: elegibilidad de cada cuenta",
       "resultado": "OK",
-      "ms": 2852,
+      "ms": 2147,
       "detalle": "estudiante universitario adulto y docente: elegibles"
     },
     {
       "paso": "Verificación documental con archivo sintético → revisión humana",
       "resultado": "OK",
-      "ms": 7305,
+      "ms": 5897,
       "detalle": "201 · identidad PENDIENTE (la autenticidad no se verifica sola)"
     },
     {
       "paso": "Autorización para enseñar: espera la identidad, no se aprueba sola",
       "resultado": "OK",
-      "ms": 3532,
+      "ms": 2926,
       "detalle": "201 · tutoría PENDIENTE (espera CORREO)"
     },
     {
       "paso": "Administración por roles: anónimo 401, estudiante y docente 404",
       "resultado": "OK",
-      "ms": 2905,
+      "ms": 1753,
       "detalle": "401 · 404 · 404"
     },
     {
       "paso": "Planes publicados: Docente Inicial S/55; Docente Live no se vende",
       "resultado": "OK",
-      "ms": 1280,
+      "ms": 1238,
       "detalle": "modo test · DOC_INICIAL 5500 · 4 planes"
     },
     {
       "paso": "Combinaciones incorrectas: estudiante → Docente Inicial y docente → Estándar (400, sin cargo)",
       "resultado": "OK",
-      "ms": 2843,
+      "ms": 2795,
       "detalle": "TIPO_CUENTA_NO_PERMITIDO ×2 · DOC_LIVE 400"
     },
     {
       "paso": "Compra Docente Inicial con Culqi TEST (tarjeta oficial de prueba)",
       "resultado": "OK",
-      "ms": 10723,
+      "ms": 10018,
       "detalle": "PAGADA · S/55,00 · hasta 2027-01-04"
     },
     {
       "paso": "Plan persistido: derechos DOC_INICIAL tras un nuevo inicio de sesión",
       "resultado": "OK",
-      "ms": 3748,
+      "ms": 3058,
       "detalle": "DOC_INICIAL hasta 2027-01-04 · 100 consultas · 10 GB documentales"
     },
     {
       "paso": "Almacenamiento documental: una fuente del docente descuenta de los 10 GB",
       "resultado": "OK",
-      "ms": 9284,
+      "ms": 8559,
       "detalle": "+1960 bytes en ALMACENAMIENTO_DOCUMENTAL_BYTES"
     },
     {
       "paso": "Pagar no habilita para enseñar",
       "resultado": "OK",
-      "ms": 1125,
+      "ms": 1174,
       "detalle": "tutoría PENDIENTE · identidad PENDIENTE"
     },
     {
       "paso": "Segundo intento en el mismo periodo: no se vuelve a cobrar",
       "resultado": "OK",
-      "ms": 1861,
+      "ms": 1916,
       "detalle": "400 PLAN_DE_PAGO_VIGENTE"
     },
     {
       "paso": "Páginas: /planes, /habilitacion y /configuracion/plan del docente",
       "resultado": "OK",
-      "ms": 5116,
+      "ms": 5886,
       "detalle": "/planes 200 · /habilitacion 200 · /configuracion/plan 200 (plan vigente)"
     }
   ]

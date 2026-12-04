@@ -2186,6 +2186,30 @@ Evidencia: [`evidencias/integraciones/fase-b-2026-12-04.json`](../../05-evaluaci
   - Regresión: unitarias 292/292, arquitectura 6/6, integración 110 (5 omitidas) y Workers 8/8.
   - El cron corre cada tarea por separado: si una falla al arrancar, las otras siguen.
 
+**Publicación de la verificación del correo (autorizada).**
+- **Neon development:**
+  - Punto de recuperación `2026-12-04T13:13:34.905Z` (LSN `0/23B6DC8`) y respaldo `pg_dump` previo, fuera del repositorio.
+  - Se aplicó solo la migración 0013; quedan 14 migraciones.
+- **Secreto.** `RESEND_API_KEY` es un secreto de `mentelyx-api` en `demostracion`; su valor no se imprimió.
+- **Pushes.** `b112ff6..627e712` y `627e712..d0bd89d`; Gitleaks sin hallazgos.
+- **Versiones desplegadas:**
+  - API `5c41ace8-1bc7-4440-bee4-ef7af38d4228`;
+  - web `4d3ea37a-d9a0-403a-942a-eacaee40d7c9`.
+- **Rollback:**
+  - API `edec6d5e-1c71-491b-b887-20f490acdc8a` (código anterior con el secreto) o `c6750074-…`;
+  - web `edee55cd-…` o `a878a52d-…`.
+- **Cabecera corregida.** La regla general de Next.js reemplazaba el `no-referrer` del enlace; ahora tiene su propia regla, más estricta (`d0bd89d`).
+- **Validación en `mentelyx.org.pe`.** `scripts/correo-verificacion-e2e.mjs`: 7/7. Evidencia: `evidencias/despliegue/correo-verificacion-2026-12-04.json`.
+  - Envío real a la dirección de prueba de Resend (`delivered+…@resend.dev`): 202 inmediato y `ENVIADO` unos 10 s después por la cola, con vigencia de 24 h.
+  - Reenvío inmediato: 429 con `Retry-After`.
+  - Enlace inventado: `302 enlace-invalido` sin Referer, y la cuenta sigue sin verificar.
+  - En Neon, los eventos se publicaron al primer intento y el inbox de M1 los procesó.
+  - **Regresión en el dominio:** docentes 17/17, despliegue 21/21 (1 prueba opcional omitida), humo 16/16 (RAG por Queues y Tutor con cita).
+- **Sin validar en el dominio:**
+  - **Apertura del enlace real.** El token solo está en el correo; las pruebas de integración la cubren. Para cerrarla en el dominio hace falta un buzón autorizado.
+  - **Continuación de la habilitación tras verificar el correo.** Depende del paso anterior.
+  - **Panel de administración con MFA.** No existe un superadministrador en la demostración; crearlo es una decisión del propietario.
+
 **Pendientes registrados (sin cambios).**
 - **Redis/SQL.** Sigue registrado el problema de consistencia entre Redis y SQL. No hay Circuit Breaker distribuido ni caché Cache Aside.
 - **Plan docente gratuito.** No se define sin contrastarlo con los requisitos comerciales.

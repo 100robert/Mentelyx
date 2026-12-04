@@ -1,0 +1,48 @@
+{
+  "base": "https://mentelyx.org.pe",
+  "fecha": "2026-12-04T13:21:23.906Z",
+  "resultados": [
+    {
+      "paso": "registro con la dirección de prueba de Resend",
+      "resultado": "OK",
+      "ms": 3299,
+      "detalle": "201 mentelyx-9e5bffd1"
+    },
+    {
+      "paso": "estado inicial: sin verificar y sin avisos",
+      "resultado": "OK",
+      "ms": 1517,
+      "detalle": "verificado=false, sin avisos"
+    },
+    {
+      "paso": "solicitar el enlace: 202 sin esperar al proveedor",
+      "resultado": "OK",
+      "ms": 1995,
+      "detalle": "202 SOLICITADO en 1995 ms"
+    },
+    {
+      "paso": "la cola entrega el aviso y Resend lo acepta (ENVIADO)",
+      "resultado": "OK",
+      "ms": 10278,
+      "detalle": "ENVIADO 2026-12-04T13:21:15.458Z; vence a las 24 h"
+    },
+    {
+      "paso": "reenvío inmediato: 429 LIMITE_TASA con Retry-After",
+      "resultado": "OK",
+      "ms": 1670,
+      "detalle": "429, Retry-After 48 s"
+    },
+    {
+      "paso": "un enlace inventado no verifica (302 enlace-invalido, sin Referer)",
+      "resultado": "OK",
+      "ms": 1214,
+      "detalle": "302 /configuracion?correo=enlace-invalido"
+    },
+    {
+      "paso": "la cuenta sigue sin verificar",
+      "resultado": "OK",
+      "ms": 777,
+      "detalle": "correoVerificado=false"
+    }
+  ]
+}
