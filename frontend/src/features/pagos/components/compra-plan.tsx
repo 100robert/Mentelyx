@@ -127,27 +127,16 @@ export function CompraPlan({ configuracion, correo, planActual, planElegido }: {
       {configuracion.modo === 'test' && (
         <details className="compra-plan-prueba">
           <summary>Tarjetas de prueba</summary>
-          <table className="tabla">
-            <caption className="visually-hidden">Tarjetas de prueba de Culqi</caption>
-            <thead>
-              <tr>
-                <th scope="col">Resultado</th>
-                <th scope="col">Número</th>
-                <th scope="col">Vence</th>
-                <th scope="col">CVV</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TARJETAS_PRUEBA.map((t) => (
-                <tr key={t.numero}>
-                  <th scope="row">{t.resultado}</th>
-                  <td className="num">{t.numero}</td>
-                  <td className="num">{t.vence}</td>
-                  <td className="num">{t.cvv}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="compra-plan-tarjetas">
+            {TARJETAS_PRUEBA.map((t) => (
+              <li key={t.numero}>
+                <strong>{t.resultado}</strong>
+                <span className="compra-plan-tarjeta-datos">
+                  <span className="num">{t.numero}</span> · vence <span className="num">{t.vence}</span> · CVV <span className="num">{t.cvv}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
           <p className="suave">Estas tarjetas solo funcionan en el entorno de pruebas de Culqi.</p>
         </details>
       )}
