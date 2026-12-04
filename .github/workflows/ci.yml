@@ -110,7 +110,7 @@ jobs:
       - name: Levantar API y frontend en workerd
         run: |
           SECRETO=$(openssl rand -hex 32)
-          (cd backend && nohup pnpm exec wrangler dev --port 8787 --ip 127.0.0.1 --var ENTORNO:ci --var AUTH_SECRET:"$SECRETO" \
+          (cd backend && nohup pnpm exec wrangler dev --port 8787 --ip 127.0.0.1 --var ENTORNO:ci --var AUTH_URL:http://127.0.0.1:8788 --var AUTH_SECRET:"$SECRETO" \
             --var UPSTASH_REDIS_REST_URL:http://127.0.0.1:8079 --var UPSTASH_REDIS_REST_TOKEN:token_local_mentelyx > "$RUNNER_TEMP/api.log" 2>&1 &)
           (cd frontend && pnpm exec opennextjs-cloudflare populateCache local && nohup pnpm exec wrangler dev --port 8788 --ip 127.0.0.1 > "$RUNNER_TEMP/web.log" 2>&1 &)
           for i in $(seq 1 60); do
