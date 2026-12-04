@@ -31,6 +31,8 @@ export default defineConfig({
   test: {
     name: 'workers',
     include: ['tests-workers/**/*.test.ts'],
+    // Keep workerd console RPCs from racing another file's environment teardown.
+    fileParallelism: false,
     testTimeout: 60_000,
   },
 });
