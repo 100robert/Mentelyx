@@ -19,11 +19,19 @@ export const users = m1Users.table(
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
     status: text('status').notNull().default('ACTIVE'),
+    /** ADR-099: ESTUDIANTE o DOCENTE por registro público; SUPERADMIN solo por aprovisionamiento interno. */
+    accountType: text('account_type').notNull().default('ESTUDIANTE'),
+    /** Segundo factor TOTP de Better Auth; obligatorio para administrar (ADR-099, nota 5). */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     authzVersion: bigint('authz_version', { mode: 'number' }).notNull().default(0),
     createdAt: ahora('created_at'),
     updatedAt: ahora('updated_at'),
   },
-  (t) => [unique('users_email_uq').on(t.email), check('users_status_ck', sql`${t.status} in ('ACTIVE', 'SUSPENDED', 'DELETE_PENDING')`)],
+  (t) => [
+    unique('users_email_uq').on(t.email),
+    check('users_status_ck', sql`${t.status} in ('ACTIVE', 'SUSPENDED', 'DELETE_PENDING')`),
+    check('users_account_type_ck', sql`${t.accountType} in ('ESTUDIANTE', 'DOCENTE', 'SUPERADMIN')`),
+  ],
 );
 
 export const userSessions = m1Users.table(
@@ -78,6 +86,23 @@ export const authVerifications = m1Users.table(
   (t) => [index('auth_verifications_identificador_idx').on(t.identifier, t.expiresAt)],
 );
 
+/** Secreto TOTP y códigos de respaldo (cifrados por Better Auth con AUTH_SECRET). Una fila por cuenta. */
+export const userTwoFactors = m1Users.table(
+  'user_two_factors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  },
+  (t) => [unique('user_two_factors_usuario_uq').on(t.userId), index('user_two_factors_secreto_idx').on(t.secret)],
+);
+
 /** Persistencia, sección 7.8: límites de Better Auth en base de datos (no en memoria, inútil entre isolates). */
 export const authRateLimits = m1Users.table(
   'auth_rate_limits',
@@ -123,7 +148,8 @@ export const userAcademicProfiles = m1Users.table(
     userId: uuid('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'cascade' }),
-    educationLevel: text('education_level').notNull(),
+    /** Nulo solo en cuentas DOCENTE (ADR-099): declaran la mayoría de edad, no un nivel de estudiante. */
+    educationLevel: text('education_level'),
     ageCondition: text('age_condition').notNull(),
     verificationSource: text('verification_source').notNull().default('DECLARACION'),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
@@ -131,7 +157,9 @@ export const userAcademicProfiles = m1Users.table(
     updatedAt: ahora('updated_at'),
   },
   (t) => [
-    check('user_academic_profiles_level_ck', sql`${t.educationLevel} in ('PRIMARIA', 'SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO')`),
+    check('user_academic_profiles_level_ck', sql`${t.educationLevel} is null or ${t.educationLevel} in ('PRIMARIA', 'SECUNDARIA', 'PREUNIVERSITARIO', 'UNIVERSITARIO')`),
+    // Sin nivel educativo solo puede declararse mayoría de edad (cuenta docente).
+    check('user_academic_profiles_sin_nivel_ck', sql`${t.educationLevel} is not null or ${t.ageCondition} = 'ADULTO'`),
     check('user_academic_profiles_age_ck', sql`${t.ageCondition} in ('MENOR', 'ADULTO')`),
     check('user_academic_profiles_source_ck', sql`${t.verificationSource} in ('DECLARACION', 'CONSENTIMIENTO_PARENTAL', 'DOCUMENTO_VERIFICADO')`),
     check('user_academic_profiles_verified_ck', sql`(${t.verificationSource} = 'DECLARACION') = (${t.verifiedAt} is null)`),

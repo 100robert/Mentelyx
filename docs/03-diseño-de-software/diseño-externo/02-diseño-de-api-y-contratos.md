@@ -205,6 +205,29 @@
 | `GET` | `/api/v1/admin/habilitacion/:cola` | Superadministrador (MFA) | `ListarSolicitudesHabilitacionUseCase` | `cola` ∈ {`verificaciones-documentales`, `credenciales-academicas`, `solicitudes-tutoria`}; filtro `?estado=` |
 | `POST` | `/api/v1/admin/habilitacion/:cola/:id/decision` | Superadministrador (MFA) | `DecidirSolicitudHabilitacionUseCase` | `{decision: APROBAR\|RECHAZAR\|SOLICITAR_SUBSANACION, motivo}`. Si se aprueba una tutoría, M4 invoca `registrarHabilitacionAprobada` de M1. Cada decisión queda en `audit_logs` |
 
+**Implementación (04/12/2026, ADR-099; registro de continuidad, sección 42):**
+
+- **Rutas implementadas.** Se implementaron las rutas de esta tabla y `GET|PUT /docentes/me/perfil`. También:
+  - `POST /api/v1/admin/habilitacion/:cola/:id/revocacion`, que revoca una aprobación con motivo;
+  - `GET /api/v1/admin/habilitacion/documentos/:id`, que sirve el documento solo al superadministrador con MFA, con CSP propia y sin caché.
+- **Carga de documentos.** `url-subida` no se implementa. Los documentos (1–2 de identidad y 1 por credencial; PDF, JPG o PNG de hasta 10 MB, validados por su firma) llegan en `multipart/form-data`, en el campo `archivo`, a la misma solicitud.
+- **Datos.** Los documentos se guardan en R2 privado, bajo `privado/habilitacion/`. El número de documento se guarda solo como HMAC y sus 3 últimos dígitos.
+- **Sin perfil público.** `GET /docentes/:id` queda pendiente hasta que una pantalla lo consuma.
+- **Elegibilidad.** Pueden solicitarla una cuenta Docente o un Estudiante `UNIVERSITARIO` mayor de edad.
+- **Decisiones.** Cada decisión, del sistema o de una persona, queda en `m4_classes.accreditation_decisions` (INSERT-only), que hace de auditoría de M4 mientras no exista `audit_logs`.
+- **Autorización automática.** La habilitación para tutorías se aprueba sin intervención humana cuando se cumplen todas las condiciones verificables:
+  - la verificación documental está `APROBADA`;
+  - el correo está verificado;
+  - la persona es mayor de edad;
+  - aceptó las condiciones vigentes;
+  - no atenderá a menores.
+- **Revisión humana.** Atender a menores la envía a revisión humana.
+- **Cuenta y sesión (sección 2.1).** `POST /auth/registro` acepta `tipoCuenta` (`ESTUDIANTE` por omisión, o `DOCENTE` con `modalidad`) y la sesión incluye `tipoCuenta` y `mfa`. Se añaden:
+  - `POST /auth/segundo-factor`;
+  - `POST /auth/segundo-factor/activacion|confirmacion`;
+  - `POST /auth/correo/verificacion`;
+  - `GET /auth/correo/verificar`.
+
 **Otros endpoints añadidos en la v2.0 (M4):**
 
 | Método | Ruta | Actor / Permiso | Caso de uso | Descripción |

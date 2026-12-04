@@ -8,6 +8,7 @@ import { Buscador } from './buscador';
 import { EstadoSesion } from '@/features/auth';
 import { Icono, type NombreIcono } from '@/components/ui/iconos';
 import { Marca } from '@/components/ui/marca';
+import type { TipoCuenta } from '@mentelyx/contratos';
 
 export type EspacioMenu = { id: string; titulo: string };
 
@@ -19,6 +20,11 @@ const ESTUDIO: Array<{ href: string; texto: string; icono: NombreIcono }> = [
   { href: '/fuentes', texto: 'Mis fuentes', icono: 'fuente' },
 ];
 const CUENTA: Array<{ href: string; texto: string; icono: NombreIcono }> = [{ href: '/configuracion', texto: 'Configuración', icono: 'ajustes' }];
+/** ADR-099: la cuenta Docente ve su habilitación; el superadministrador, la administración (exige MFA en la API). */
+const POR_TIPO: Partial<Record<TipoCuenta, Array<{ href: string; texto: string; icono: NombreIcono }>>> = {
+  DOCENTE: [{ href: '/habilitacion', texto: 'Docencia', icono: 'biblioteca' }],
+  SUPERADMIN: [{ href: '/administracion', texto: 'Administración', icono: 'candado' }],
+};
 const VISIBLES = 8;
 
 /** Las pantallas de trabajo (un espacio o una conversación) arrancan con la barra contraída para dar el ancho al lienzo. */
@@ -30,7 +36,7 @@ const esPantallaDeTrabajo = (ruta: string) => /^\/(espacios|tutor)\/[^/]+|^\/apr
  * Marco de la aplicación autenticada: barra lateral contraíble (cajón por debajo de 64 rem) con el estudio, los espacios
  * privados, la exploración y la cuenta; barra superior con la ruta, el buscador y la sesión. La autorización real la hace la API.
  */
-export function MarcoApp({ espacios, children }: { espacios: EspacioMenu[]; children: ReactNode }) {
+export function MarcoApp({ espacios, tipoCuenta = 'ESTUDIANTE', children }: { espacios: EspacioMenu[]; tipoCuenta?: TipoCuenta; children: ReactNode }) {
   const ruta = usePathname();
   const trabajo = esPantallaDeTrabajo(ruta);
   const [contraida, setContraida] = useState(trabajo);
@@ -148,7 +154,7 @@ export function MarcoApp({ espacios, children }: { espacios: EspacioMenu[]; chil
 
         <nav aria-label="Cuenta" className="barra-grupo barra-secundaria">
           {!rail && <h2 className="barra-titulo">Cuenta</h2>}
-          <ul className="barra-lista">{enlaces(CUENTA)}</ul>
+          <ul className="barra-lista">{enlaces([...(POR_TIPO[tipoCuenta] ?? []), ...CUENTA])}</ul>
         </nav>
 
         <div className="barra-pie">

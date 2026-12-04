@@ -8,12 +8,15 @@ import { crearRutasCuenta } from './presentacion/cuenta.controller';
 import { crearRutasPerfilAcademico } from './presentacion/perfil-academico.controller';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { VariablesBase } from '../../shared/http';
-import { crearRutasAuth } from './presentacion/auth.controller';
+import { crearRutasAuth, type DepsRutasAuth } from './presentacion/auth.controller';
+import type { CorreoPort } from './dominio/correo.port';
+import { PostgresCuentas } from './infraestructura/postgres-cuentas.repository';
 
-/** Raíz de composición de M1 (I-0: prototipo de autenticación con Better Auth). */
-export function crearModuloUsuariosAdmin(deps: { db: BdDrizzle; auth: ConfigAuth }) {
-  const autenticacion = new BetterAuthAdapter(crearBetterAuth(deps.db, deps.auth));
+/** Raíz de composición de M1 (autenticación con Better Auth; cuentas Estudiante, Docente y Superadministrador). */
+export function crearModuloUsuariosAdmin(deps: { db: BdDrizzle; auth: ConfigAuth; correo: CorreoPort; alRegistrarDocente: DepsRutasAuth['alRegistrarDocente'] }) {
+  const autenticacion = new BetterAuthAdapter(crearBetterAuth(deps.db, deps.auth, deps.correo));
   const perfiles = new PostgresPerfilAcademico(deps.db);
+  const cuentas = new PostgresCuentas(deps.db);
   const resolverActor: ResolverActor = async (cabeceras) => {
     const sesion = await autenticacion.obtenerSesion(cabeceras);
     return sesion ? { actorId: sesion.usuarioId } : null;
@@ -23,7 +26,7 @@ export function crearModuloUsuariosAdmin(deps: { db: BdDrizzle; auth: ConfigAuth
     rutas: (() => {
       const limite = new PostgresLimiteAutenticacion(deps.db, deps.auth.secret);
       const r = new OpenAPIHono<{ Variables: VariablesBase }>();
-      r.route('/', crearRutasAuth(autenticacion, limite, perfiles));
+      r.route('/', crearRutasAuth(autenticacion, limite, perfiles, { cuentas, alRegistrarDocente: deps.alRegistrarDocente }));
       r.route('/', crearRutasCuenta(autenticacion, new PostgresPreferencias(deps.db), limite));
       r.route('/', crearRutasPerfilAcademico(autenticacion, perfiles));
       return r;
@@ -36,9 +39,13 @@ export function crearModuloUsuariosAdmin(deps: { db: BdDrizzle; auth: ConfigAuth
      * API pública para M6 (orquestación, sección 7, paso 4: `consultarCondicionEdad`): nivel y condición de edad.
      * Nunca expone otros datos de la cuenta. `null` si la cuenta aún no tiene perfil.
      */
-    perfilAcademico: async (actorId: string) => {
-      const p = await perfiles.obtener(actorId);
-      return p ? { nivelEducativo: p.nivelEducativo, condicionEdad: p.condicionEdad } : null;
+    perfilAcademico: (actorId: string) => perfiles.condicionEdad(actorId),
+    /** API pública para M4/M5: tipo de cuenta, MFA y verificación del correo de la sesión vigente. */
+    sesion: async (cabeceras: Headers) => {
+      const s = await autenticacion.obtenerSesion(cabeceras);
+      return s ? { usuarioId: s.usuarioId, tipoCuenta: s.tipoCuenta, mfa: s.mfa, correoVerificado: s.correoVerificado } : null;
     },
+    /** API pública para M4: datos mínimos de una cuenta (revisión de solicitudes). Nunca contraseñas ni sesiones. */
+    datosCuenta: (usuarioId: string) => cuentas.datos(usuarioId),
   };
 }

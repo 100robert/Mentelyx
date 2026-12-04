@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { CONTRASENA_MIN, MENSAJE_CONTRASENA, NIVELES_EDUCATIVOS, NOMBRE_NIVEL, evaluarContrasena } from '@mentelyx/contratos';
+import { CONTRASENA_MIN, MENSAJE_CONTRASENA, NIVELES_EDUCATIVOS, NOMBRE_MODALIDAD, NOMBRE_NIVEL, evaluarContrasena, type ModalidadDocente } from '@mentelyx/contratos';
 import { apiCliente, ErrorApi } from '@/lib/api-cliente';
 import { useHidratado } from '@/hooks/hidratado';
 import { Icono } from '@/components/ui/iconos';
@@ -23,16 +23,25 @@ function mensajeDeAcceso(e: unknown, modo: 'ingresar' | 'registro'): string {
   }
   if (e.code === 'NO_AUTORIZADO' || e.estado === 403) return 'No pudimos validar la solicitud. Recarga la página e inténtalo de nuevo.';
   if (e.code === 'SERVICIO_NO_DISPONIBLE' || e.estado === 503) return 'El acceso no está disponible en este momento. Inténtalo de nuevo en unos minutos.';
+  if (e.code === 'EDAD_INSUFICIENTE_DOCENTE') return 'Para crear una cuenta docente debes ser mayor de edad.';
   if (modo === 'ingresar' && (e.estado === 401 || e.code === 'NO_AUTENTICADO' || e.code === 'CREDENCIALES_INVALIDAS')) return 'El correo o la contraseña no son correctos.';
   return e.message || 'No pudimos completar la solicitud. Inténtalo de nuevo.';
 }
 
-/** Registro en tres pasos cortos (sin desplazamiento): datos, contraseña y perfil académico (RF-100, ADR-095). */
+/**
+ * Registro en tres pasos cortos (sin desplazamiento): datos, contraseña y perfil. En el perfil se elige la cuenta
+ * (ADR-099): Estudiante (nivel educativo y «¿Eres mayor de edad?», RF-100, ADR-095) o Docente (modalidad y mayoría de
+ * edad obligatoria). La habilitación para enseñar se tramita después, en Docencia.
+ */
 const PASOS = [
   { titulo: 'Tus datos', pregunta: '¿Cómo te llamas y cuál es tu correo?' },
   { titulo: 'Tu contraseña', pregunta: 'Crea una contraseña segura' },
-  { titulo: 'Tu perfil', pregunta: 'Cuéntanos un poco sobre ti' },
+  { titulo: 'Tu perfil', pregunta: '¿Cómo usarás Mentelyx?' },
 ] as const;
+const DESCRIPCION_MODALIDAD: Record<ModalidadDocente, string> = {
+  LIBRE: 'Enseñas lo que sabes por experiencia; no registras títulos.',
+  NIVEL_ACADEMICO: 'Enseñas por niveles educativos y puedes registrar tus títulos para que los revisemos.',
+};
 const ULTIMO = PASOS.length - 1;
 
 /**
@@ -50,6 +59,8 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
   const [verContrasena, setVerContrasena] = useState(false);
   const [paso, setPaso] = useState(0);
   const [contrasena, setContrasena] = useState('');
+  const [tipoCuenta, setTipoCuenta] = useState<'ESTUDIANTE' | 'DOCENTE'>(() => (parametros.get('tipo') === 'docente' ? 'DOCENTE' : 'ESTUDIANTE'));
+  const [segundoFactor, setSegundoFactor] = useState(false);
   const hidratado = useHidratado();
   const aviso = useRef<HTMLParagraphElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
@@ -90,6 +101,10 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
         return false;
       }
     }
+    if (n === 2 && tipoCuenta === 'DOCENTE' && new FormData(formulario.current ?? undefined).get('mayorDeEdad') === 'no') {
+      mostrarError('Para crear una cuenta docente debes ser mayor de edad.');
+      return false;
+    }
     if (n === 1) {
       const motivo = evaluarContrasena(contrasena, datos());
       if (motivo) {
@@ -109,12 +124,26 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
     try {
       if (registro) {
         const { nombre } = datos();
+        const condicionEdad = f.get('mayorDeEdad') === 'si' ? 'ADULTO' : 'MENOR';
+        if (tipoCuenta === 'DOCENTE') {
+          await apiCliente('/auth/registro', { metodo: 'POST', cuerpo: { tipoCuenta, nombre, correo, contrasena: clave, modalidad: String(f.get('modalidad') ?? ''), condicionEdad } });
+          // La cuenta docente empieza por su habilitación, salvo que viniera a una ruta concreta.
+          router.push(parametros.get('siguiente') ? destino : '/habilitacion');
+          router.refresh();
+          return;
+        }
         // Perfil académico (RF-100, ADR-095): nivel educativo y «¿Eres mayor de edad?»; ambos obligatorios.
-        const nivelEducativo = String(f.get('nivelEducativo') ?? '');
-        const edad = f.get('mayorDeEdad');
-        await apiCliente('/auth/registro', { metodo: 'POST', cuerpo: { nombre, correo, contrasena: clave, nivelEducativo, condicionEdad: edad === 'si' ? 'ADULTO' : 'MENOR' } });
+        await apiCliente('/auth/registro', { metodo: 'POST', cuerpo: { nombre, correo, contrasena: clave, nivelEducativo: String(f.get('nivelEducativo') ?? ''), condicionEdad } });
+      } else if (segundoFactor) {
+        await apiCliente('/auth/segundo-factor', { metodo: 'POST', cuerpo: { codigo: String(f.get('codigo') ?? '').replace(/\s/g, '') } });
       } else {
-        await apiCliente('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: clave } });
+        const r = await apiCliente<{ usuarioId: string } | { segundoFactor: true }>('/auth/login', { metodo: 'POST', cuerpo: { correo, contrasena: clave } });
+        // Cuenta con verificación en dos pasos: falta el código de la aplicación de autenticación.
+        if ('segundoFactor' in r) {
+          setSegundoFactor(true);
+          requestAnimationFrame(() => document.getElementById('codigo')?.focus());
+          return;
+        }
       }
       router.push(destino);
       router.refresh();
@@ -124,7 +153,7 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
         cambioDePaso.current = true;
         setPaso(1);
       }
-      mostrarError(mensajeDeAcceso(e, modo));
+      mostrarError(segundoFactor && e instanceof ErrorApi && e.estado === 401 ? 'El código no es válido o venció. Si sigue fallando, revisa la hora de tu teléfono o vuelve a iniciar sesión.' : mensajeDeAcceso(e, modo));
     } finally {
       setEnviando(false);
     }
@@ -213,17 +242,28 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
         aria-describedby={error ? 'error-auth' : undefined}
         aria-busy={enviando}
       >
-        <div className="campo">
-          <label htmlFor="correo">Correo electrónico</label>
-          <input id="correo" name="correo" type="email" inputMode="email" autoComplete="email" required maxLength={254} />
+        <div hidden={segundoFactor}>
+          <div className="campo">
+            <label htmlFor="correo">Correo electrónico</label>
+            <input id="correo" name="correo" type="email" inputMode="email" autoComplete="email" required maxLength={254} />
+          </div>
+          {campoContrasena}
         </div>
-        {campoContrasena}
+        {segundoFactor && (
+          <div className="campo">
+            <label htmlFor="codigo">Código de verificación</label>
+            <input id="codigo" name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" minLength={6} maxLength={6} required aria-describedby="ayuda-codigo" />
+            <p id="ayuda-codigo" className="campo-ayuda">
+              Escribe el código de 6 dígitos de tu aplicación de autenticación.
+            </p>
+          </div>
+        )}
         {mensaje}
         <button type="submit" className="boton boton-primario boton-grande boton-ancho" disabled={enviando || !hidratado}>
           {enviando && <span className="girador keep-motion" aria-hidden="true" />}
-          {enviando ? 'Iniciando sesión…' : 'Iniciar sesión'}
+          {segundoFactor ? (enviando ? 'Verificando…' : 'Verificar código') : enviando ? 'Iniciando sesión…' : 'Iniciar sesión'}
         </button>
-        {alterno}
+        {!segundoFactor && alterno}
       </form>
     );
   }
@@ -274,6 +314,33 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
 
       <fieldset className="registro-paso" data-paso={2} hidden={paso !== 2}>
         <legend>{PASOS[2].pregunta}</legend>
+        <fieldset className="campo">
+          <legend className="visually-hidden">Tipo de cuenta</legend>
+          <div className="opciones-pastilla">
+            <label className="pastilla">
+              <input type="radio" name="tipoCuenta" value="ESTUDIANTE" checked={tipoCuenta === 'ESTUDIANTE'} onChange={() => setTipoCuenta('ESTUDIANTE')} /> Para estudiar
+            </label>
+            <label className="pastilla">
+              <input type="radio" name="tipoCuenta" value="DOCENTE" checked={tipoCuenta === 'DOCENTE'} onChange={() => setTipoCuenta('DOCENTE')} /> Para enseñar
+            </label>
+          </div>
+        </fieldset>
+        {tipoCuenta === 'DOCENTE' ? (
+          <fieldset className="campo">
+            <legend>¿Cómo enseñarás?</legend>
+            <div className="registro-modalidades">
+              {(['LIBRE', 'NIVEL_ACADEMICO'] as const).map((m) => (
+                <label key={m} className="registro-modalidad">
+                  <input type="radio" name="modalidad" value={m} required />
+                  <span>
+                    <strong>{NOMBRE_MODALIDAD[m]}</strong>
+                    <span className="campo-ayuda">{DESCRIPCION_MODALIDAD[m]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
         <div className="campo">
           <label htmlFor="nivelEducativo">Nivel educativo</label>
           <select id="nivelEducativo" name="nivelEducativo" required defaultValue="" aria-describedby="ayuda-nivel">
@@ -290,6 +357,7 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
             El Tutor adapta sus explicaciones a tu nivel.
           </p>
         </div>
+        )}
         <fieldset className="campo">
           <legend>¿Eres mayor de edad (18 años o más)?</legend>
           <div className="opciones-pastilla">
@@ -300,7 +368,7 @@ export function FormularioAuth({ modo }: { modo: 'ingresar' | 'registro' }) {
               <input type="radio" name="mayorDeEdad" value="no" /> No
             </label>
           </div>
-          <p className="campo-ayuda">No te pedimos tu fecha de nacimiento.</p>
+          <p className="campo-ayuda">{tipoCuenta === 'DOCENTE' ? 'Para enseñar en Mentelyx debes ser mayor de edad.' : 'No te pedimos tu fecha de nacimiento.'}</p>
         </fieldset>
       </fieldset>
 

@@ -10,6 +10,6 @@ export function migasDeRuta(ruta: string): Array<{ texto: string; href?: string 
   if (ruta.startsWith('/examenes/')) return [{ texto: 'Exámenes', href: '/examenes' }];
   if (ruta === '/espacios') return [aprendizaje, { texto: 'Temas' }];
   if (ruta.startsWith('/tutor')) return [aprendizaje, { texto: 'Sesiones' }];
-  const fijas: Record<string, string> = { '/inicio': 'Inicio', '/aprendizaje': 'Historial de conversaciones', '/examenes': 'Exámenes', '/fuentes': 'Mis fuentes', '/configuracion': 'Configuración' };
+  const fijas: Record<string, string> = { '/inicio': 'Inicio', '/aprendizaje': 'Historial de conversaciones', '/examenes': 'Exámenes', '/fuentes': 'Mis fuentes', '/configuracion': 'Configuración', '/habilitacion': 'Docencia', '/administracion': 'Administración' };
   return fijas[ruta] ? [{ texto: fijas[ruta] }] : [];
 }

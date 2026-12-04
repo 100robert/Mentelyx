@@ -27,19 +27,21 @@ const rutas = {
 
 export function crearRutasPerfilAcademico(auth: AutenticacionPort, perfiles: PerfilAcademicoRepositorio, ahora: () => Date = () => new Date()) {
   const app = new OpenAPIHono<{ Variables: VariablesBase }>({ defaultHook: ganchoValidacion });
-  const exigirUsuario = async (h: Headers) => {
+  const exigirSesion = async (h: Headers) => {
     const sesion = await auth.obtenerSesion(h);
     if (!sesion) throw new ErrorAplicacion('NO_AUTENTICADO', 'Inicia sesión para continuar.');
-    return sesion.usuarioId;
+    return sesion;
   };
 
   app.openapi(rutas.obtener, async (c) => {
-    const usuarioId = await exigirUsuario(c.req.raw.headers);
+    const { usuarioId } = await exigirSesion(c.req.raw.headers);
     c.header('Cache-Control', 'private, no-store');
     return responderOk(c, await perfiles.obtener(usuarioId)) as never;
   });
   app.openapi(rutas.guardar, async (c) => {
-    const usuarioId = await exigirUsuario(c.req.raw.headers);
+    const { usuarioId, tipoCuenta } = await exigirSesion(c.req.raw.headers);
+    // El perfil académico es del Estudiante: la cuenta docente ya declaró su mayoría de edad al registrarse (ADR-099).
+    if (tipoCuenta !== 'ESTUDIANTE') throw new ErrorAplicacion('TIPO_CUENTA_NO_PERMITIDO', 'El perfil académico es solo para cuentas de estudiante.');
     c.header('Cache-Control', 'private, no-store');
     return responderOk(c, await perfiles.guardar(usuarioId, c.req.valid('json'), ahora())) as never;
   });

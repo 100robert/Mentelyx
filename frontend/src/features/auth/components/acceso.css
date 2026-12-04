@@ -27,6 +27,13 @@
 .registro-paso { display: grid; gap: var(--space-md); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .registro-paso[hidden] { display: none; }
 .acceso-formulario .registro-paso > legend { margin-block-end: var(--space-sm); font-size: var(--fs-cuerpo); line-height: var(--lh-cuerpo); }
+/* Cuenta docente (ADR-099): modalidad elegida en tarjetas con su explicación. */
+.registro-modalidades { display: grid; gap: var(--space-2xs); }
+.registro-modalidad { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); align-items: start; padding: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper); font-weight: 400; cursor: pointer; }
+.registro-modalidad > span { display: grid; gap: 0.125rem; }
+.registro-modalidad input { margin-block-start: 0.25rem; }
+.registro-modalidad:has(input:checked) { border-color: var(--color-ink); background: var(--color-accent-wash); }
+.registro-modalidad:has(input:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .registro-ayuda-clave.es-pendiente { color: var(--color-ink); }
 .registro-ayuda-clave.es-valida { color: var(--color-success); font-weight: 600; }
 .registro-acciones { display: flex; gap: var(--space-sm); }

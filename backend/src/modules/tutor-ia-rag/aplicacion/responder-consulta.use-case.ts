@@ -200,7 +200,7 @@ export const crearResponderConsulta = (deps: Deps) => async (actorId: string, id
 
     // 5. Presupuesto por operación (sección 10.4) y admisión técnica.
     const historial = conversacion.messages.slice(-HISTORIAL_MENSAJES).map((m) => ({ role: m.role, text: redactarDatosPersonales(m.text).slice(0, HISTORIAL_CARACTERES) }));
-    const nivel = perfil ? { nivel: perfil.nivelEducativo } : {};
+    const nivel = perfil?.nivelEducativo ? { nivel: perfil.nivelEducativo } : {};
     const plan = ajustarAlPresupuesto({ ruta, pregunta, historial, fragmentos, pista: cmd.modo === 'PISTA', ...nivel }, politica, (s) => deps.proveedor.estimarEntrada(s), estandar);
     if (!plan) {
       throw new ErrorAplicacion('PRESUPUESTO_OPERACION_EXCEDIDO', 'La consulta excede el presupuesto por operación: acórtala o selecciona menos fuentes.', { alcance: 'OPERACION' });

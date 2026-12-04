@@ -16,3 +16,8 @@ AUTH_SECRET=cambiar-por-un-valor-local-de-al-menos-32-caracteres
 # Opcional: autenticación Basic del webhook (la clave, de 16 caracteres o más)
 # CULQI_WEBHOOK_USUARIO=
 # CULQI_WEBHOOK_CLAVE=
+
+# Correo transaccional con Resend (ADR-096): verificación del correo. Sin estos valores, en desarrollo el enlace se
+# escribe en la consola del Worker; en staging y producción la verificación responde 503 (nunca se simula).
+# RESEND_API_KEY=<llave-de-Resend>          (secreto: `wrangler secret put RESEND_API_KEY`)
+# CORREO_REMITENTE=Mentelyx <no-responder@dominio-verificado-en-resend>

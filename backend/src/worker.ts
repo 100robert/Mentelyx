@@ -1,5 +1,6 @@
 import { crearApp, EntornoApp } from './app';
 import { R2AlmacenObjetos } from './modules/cursos-contenidos';
+import { R2Documentos } from './modules/docentes-clases';
 import { clienteMongoPerezoso, type BindingIa } from './modules/tutor-ia-rag';
 import { crearConexionBd } from './shared/bd/conexion';
 import { registrar } from './shared/registro';
@@ -16,8 +17,9 @@ function crearInfra(env: Env) {
   // El driver se carga solo si la petición usa MongoDB (conversaciones del Tutor): menos trabajo en el arranque en frío.
   const mongo = clienteMongoPerezoso(async () => new (await import('mongodb')).MongoClient(entorno.MONGODB_URL, { maxPoolSize: 1, serverSelectionTimeoutMS: 5000 }), entorno.MONGODB_DB);
   const tareas: Promise<unknown>[] = [];
-  const { app, m2, m6 } = crearApp(entorno, conexion, {
+  const { app, m2, m4, m6 } = crearApp(entorno, conexion, {
     almacen: new R2AlmacenObjetos(env.ARCHIVOS),
+    documentosHabilitacion: new R2Documentos(env.ARCHIVOS),
     mongo: mongo.db,
     ia,
     entregarEventos: crearPublicadorCola(env.COLA_TRANSVERSAL),
@@ -30,7 +32,7 @@ function crearInfra(env: Env) {
     await Promise.allSettled(tareas);
     await Promise.allSettled([conexion.cerrar(), mongo.cerrar()]);
   };
-  return { app, m2, m6, cerrar };
+  return { app, m2, m4, m6, cerrar };
 }
 
 /**
@@ -55,12 +57,13 @@ export default {
     }
   },
   async scheduled(_evento, env, ctx): Promise<void> {
-    const { m2, cerrar } = crearInfra(env);
+    const { m2, m4, cerrar } = crearInfra(env);
     ctx.waitUntil(
-      m2
-        .publicarEventos()
-        .then((r) => registrar('info', 'outbox.relay', { modulo: 'M2', resultado: `${r.publicados}/${r.fallidos}` }))
-        .finally(cerrar),
+      Promise.allSettled([
+        m2.publicarEventos().then((r) => registrar('info', 'outbox.relay', { modulo: 'M2', resultado: `${r.publicados}/${r.fallidos}` })),
+        // Documentos de habilitación con el plazo de conservación vencido (API 4.5: 90 días tras la decisión final).
+        m4.purgarDocumentos().then((n) => registrar('info', 'habilitacion.purga', { modulo: 'M4', resultado: String(n) })),
+      ]).finally(cerrar),
     );
   },
 } satisfies ExportedHandler<Env>;

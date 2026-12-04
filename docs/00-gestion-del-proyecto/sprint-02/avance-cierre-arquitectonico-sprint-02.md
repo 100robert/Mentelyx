@@ -2066,3 +2066,54 @@ Evidencia: [`evidencias/integraciones/fase-b-2026-12-04.json`](../../05-evaluaci
   - botones «Empezar gratis» y «Elegir plan» en `/planes`, que llevan a la compra y conservan el plan elegido al iniciar sesión;
   - las tarjetas de prueba de Culqi visibles en la compra cuando el modo es TEST;
   - [ADR-099](../../01-analisis-de-sistema/07-decisiones-arquitectonicas.md#13-cuenta-docente-con-verificación-automática-y-revisión-por-excepción-adr-099-04122026).
+
+## 42. Cuenta docente, verificación automatizada y administración con MFA (04/12/2026, Claude Code; sin desplegar)
+
+**Decisiones del propietario (04/12/2026).**
+
+- Upstash sigue en São Paulo, y se mantienen el timeout de 200 ms y la telemetría de §41.
+- **Pendiente registrado:** la consistencia del límite entre Redis y SQL. Las admisiones resueltas por SQL no incrementan Redis (§41). La regresión de integración del 04/12 lo reprodujo: bajo carga, la 7.ª consulta pasó porque la primera llamada a Redis superó los 200 ms. Aislada, la misma prueba pasa.
+- Se conserva ADR-099, con cuatro procesos separados: identidad, credenciales, autorización para enseñar y suscripción. Extraer datos de un documento no acredita su autenticidad. Una persona revisa los casos no verificables y la atención a menores.
+
+**Implementado (bloques 1–4).** Pruebas: 290 unitarias y de arquitectura; 11 de integración de M4 y 12 de M1; regresión de integración 103/104 (la única falla es el pendiente Redis/SQL).
+
+- **Migración 0011** (`0011_docentes_habilitacion_mfa`), aditiva:
+  - en M1: `users.account_type`, `users.two_factor_enabled`, `user_two_factors`, y `education_level` anulable solo para adultos;
+  - en M4: `teacher_profiles`, `teaching_accreditations`, `accreditation_documents` y `accreditation_decisions` (INSERT-only).
+  - Aplicada en el Docker local. MIG-04 correcta. **No está aplicada en Neon.**
+- **Registro diferenciado.** `POST /auth/registro` acepta `tipoCuenta`:
+  - `SUPERADMIN` responde 400 `TIPO_CUENTA_NO_PERMITIDO`;
+  - un docente menor de edad recibe 422 `EDAD_INSUFICIENTE_DOCENTE` antes de crear la cuenta;
+  - el docente elige la modalidad y no tiene nivel educativo.
+  - M4 crea el perfil docente mediante un enlace tardío en `app.ts`.
+- **Correo.** `POST /auth/correo/verificacion` y `GET /auth/correo/verificar` (302 a Configuración), con `CorreoPort` y tres adaptadores:
+  - Resend, con `RESEND_API_KEY` y `CORREO_REMITENTE`;
+  - consola, solo en desarrollo y CI;
+  - no configurado, que responde 503 y deja el correo sin verificar.
+  - **Pendiente:** validar el envío real cuando exista la llave de Resend.
+- **Segundo factor (TOTP).**
+  - Activación y confirmación: `/auth/segundo-factor/activacion|confirmacion`. Confirmar cierra todas las sesiones.
+  - Ingreso en dos pasos: `/auth/login` y luego `/auth/segundo-factor`, que acepta el código TOTP o un código de respaldo de un solo uso.
+  - La administración exige `SUPERADMIN` y MFA: sin MFA responde 403 `MFA_REQUERIDA`; a otras cuentas, 404.
+  - El superadministrador se aprovisiona con `backend/scripts/aprovisionar-superadmin.mjs`, que solo funciona en localhost salvo autorización expresa.
+- **Habilitación (API 2.4 y 4.5).**
+  - Rutas del solicitante: `GET /habilitacion/me`, `POST /habilitacion/verificaciones-documentales|credenciales-academicas|solicitudes-tutoria` y `GET|PUT /docentes/me/perfil`.
+  - Rutas de administración: `GET /admin/habilitacion/:cola`, `POST …/:id/decision`, `POST …/:id/revocacion` y `GET /admin/habilitacion/documentos/:id`.
+  - Comprobaciones deterministas: firma del archivo, formato del número, coincidencia del nombre, HMAC del documento en otra cuenta, SHA-256 del archivo, rechazos previos y correo.
+  - La autenticidad queda `NO_VERIFICABLE`, así que la identidad y las credenciales siempre pasan por una persona.
+  - La autorización para enseñar se aprueba sola con identidad aprobada, correo verificado, mayoría de edad y sin menores. Si atenderá a menores, va a revisión humana. Revocar la identidad revoca la autorización.
+  - El cron elimina los documentos 90 días después de la decisión final.
+- **Frontend.**
+  - Registro «Para estudiar / Para enseñar».
+  - Ingreso con código.
+  - Configuración: verificación del correo y verificación en dos pasos.
+  - `/habilitacion` (Docencia) y `/administracion` (colas, documentos, decisiones y revocación).
+
+**Desviaciones documentadas.**
+
+1. Los documentos se suben en `multipart/form-data` directamente al Worker, en lugar de URL prefirmadas (`/habilitacion/documentos/url-subida`): el bucket no expone credenciales S3.
+2. Se guardan en el bucket privado existente, bajo `privado/habilitacion/`, y no en un bucket aparte.
+3. La bitácora de decisiones de M4 (`accreditation_decisions`) reemplaza por ahora a `audit_logs` (no existe en M1) y a `registrarHabilitacionAprobada`: M4 es la autoridad de su estado.
+4. No se implementó `GET /docentes/:id` (perfil público), porque aún no lo consume ninguna pantalla.
+
+**Pendiente antes de publicar.** Aplicar 0011 en Neon (desarrollo/demostración) requiere autorización: el código desplegado lee `users.account_type`, y sin la migración fallarían el registro y la sesión.

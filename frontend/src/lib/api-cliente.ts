@@ -16,7 +16,9 @@ export const nuevaClave = () => crypto.randomUUID().replaceAll('-', '');
 type Opciones = { metodo?: string; cuerpo?: unknown; clave?: string; cabeceras?: Record<string, string>; senal?: AbortSignal | undefined };
 
 export async function apiCliente<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
-  const headers: Record<string, string> = { 'content-type': 'application/json', ...opciones.cabeceras };
+  // Con FormData (archivos), el navegador fija el multipart y su delimitador.
+  const formulario = opciones.cuerpo instanceof FormData;
+  const headers: Record<string, string> = { ...(formulario ? {} : { 'content-type': 'application/json' }), ...opciones.cabeceras };
   if (opciones.clave) headers['idempotency-key'] = opciones.clave;
   // Se obtiene de nuevo por mutación: login/logout rotan el contexto de sesión. No se persiste en localStorage.
   if (!['GET', 'HEAD', 'OPTIONS'].includes((opciones.metodo ?? 'GET').toUpperCase())) {
@@ -29,7 +31,7 @@ export async function apiCliente<T>(ruta: string, opciones: Opciones = {}): Prom
       method: opciones.metodo ?? 'GET',
       headers,
       credentials: 'same-origin',
-      ...(opciones.cuerpo === undefined ? {} : { body: JSON.stringify(opciones.cuerpo) }),
+      ...(opciones.cuerpo === undefined ? {} : { body: formulario ? (opciones.cuerpo as FormData) : JSON.stringify(opciones.cuerpo) }),
       ...(opciones.senal ? { signal: opciones.senal } : {}),
     });
   } catch (e) {

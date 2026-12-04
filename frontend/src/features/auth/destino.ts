@@ -8,7 +8,7 @@
  */
 export type Objetivo = 'aprendizaje' | 'examen';
 
-const PREFIJOS_PERMITIDOS = ['/inicio', '/aprendizaje', '/examenes', '/espacios', '/tutor', '/fuentes', '/configuracion'] as const;
+const PREFIJOS_PERMITIDOS = ['/inicio', '/aprendizaje', '/examenes', '/espacios', '/tutor', '/fuentes', '/configuracion', '/habilitacion', '/administracion'] as const;
 
 export function leerObjetivo(valor: string | null | undefined): Objetivo | null {
   return valor === 'aprendizaje' || valor === 'examen' ? valor : null;

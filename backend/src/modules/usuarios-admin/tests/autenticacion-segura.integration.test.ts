@@ -6,6 +6,7 @@ import { crearProteccionCsrf } from '../../../shared/csrf';
 import { manejarErrores, verificarOrigen } from '../../../shared/http';
 import { PostgresLimiteAutenticacion } from '../infraestructura/postgres-limite-autenticacion.adapter';
 import { crearModuloUsuariosAdmin } from '../usuarios-admin.module';
+import { CorreoConsolaDesarrollo } from '../infraestructura/correo.adapters';
 
 const secreto = `secreto-sintetico-auth-${crypto.randomUUID()}`;
 let conexion: ConexionBd;
@@ -16,7 +17,7 @@ function appNueva() {
   app.use('*', verificarOrigen(['http://localhost']), csrf.verificar);
   app.onError(manejarErrores);
   app.get('/auth/csrf', csrf.emitir);
-  app.route('/', crearModuloUsuariosAdmin({ db: conexion.db, auth: config }).rutas);
+  app.route('/', crearModuloUsuariosAdmin({ db: conexion.db, auth: config, correo: new CorreoConsolaDesarrollo(), alRegistrarDocente: async () => {} }).rutas);
   return app;
 }
 async function proteccion(cookie = '', ip = '198.51.100.42') {

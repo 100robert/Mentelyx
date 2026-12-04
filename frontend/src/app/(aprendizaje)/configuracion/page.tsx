@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BotonSalir } from '@/features/auth';
 import type { ConfiguracionPagos, PerfilAcademico } from '@mentelyx/contratos';
-import { AjustesApariencia, PerfilAcademicoCuenta, PerfilCuenta, PreferenciasAprendizaje, SeguridadCuenta, type CuentaVista, type PreferenciasVista, type SesionVista } from '@/features/cuenta';
+import { AjustesApariencia, PerfilAcademicoCuenta, PerfilCuenta, PreferenciasAprendizaje, SegundoFactorCuenta, SeguridadCuenta, VerificacionCorreo, type CuentaVista, type PreferenciasVista, type SesionVista } from '@/features/cuenta';
 import { NOTA_AUN_NO_DISPONIBLE, RECURSOS_AUN_NO_DISPONIBLES } from '@/features/planes';
 import { Icono } from '@/components/ui/iconos';
 import { apiServidor, sesionActual } from '@/lib/api-servidor';
@@ -29,7 +29,8 @@ const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-PE', { day: 
  * Configuración (fase 9): perfil y cuenta, sesión y seguridad, apariencia de este dispositivo, preferencias de
  * aprendizaje, y plan y recursos del mes. Solo se ofrece lo que el backend permite hacer; lo demás se dice sin botones.
  */
-export default async function Configuracion() {
+export default async function Configuracion({ searchParams }: { searchParams: Promise<{ correo?: string }> }) {
+  const { correo: resultadoCorreo } = await searchParams;
   const sesion = await sesionActual();
   if (!sesion) redirect('/auth/ingresar?siguiente=/configuracion');
   const [derechos, cuenta, preferencias, sesiones, perfilAcademico] = await Promise.all([
@@ -55,10 +56,17 @@ export default async function Configuracion() {
           Perfil y cuenta
         </h2>
         {cuenta.datos ? <PerfilCuenta inicial={cuenta.datos} /> : <p role="alert">No pudimos cargar los datos de tu cuenta. Recarga la página.</p>}
-        {perfilAcademico.estado === 200 ? (
+        {/* El perfil académico es del Estudiante; la cuenta docente declaró su mayoría de edad al registrarse (ADR-099). */}
+        {cuenta.datos?.tipoCuenta !== 'ESTUDIANTE' ? null : perfilAcademico.estado === 200 ? (
           <PerfilAcademicoCuenta inicial={perfilAcademico.datos ?? null} />
         ) : (
           <p role="alert">No pudimos cargar tu perfil académico. Recarga la página.</p>
+        )}
+        {/* API 2.4: un estudiante universitario mayor de edad también puede habilitarse para enseñar. */}
+        {cuenta.datos?.tipoCuenta === 'ESTUDIANTE' && perfilAcademico.datos?.nivelEducativo === 'UNIVERSITARIO' && perfilAcademico.datos.condicionEdad === 'ADULTO' && (
+          <p>
+            ¿Quieres dar tutorías? <Link href="/habilitacion">Solicita tu habilitación para enseñar</Link>.
+          </p>
         )}
         <p className="suave">Mentelyx no te pide más datos personales que los del registro.</p>
       </section>
@@ -71,14 +79,14 @@ export default async function Configuracion() {
         <p>
           <BotonSalir />
         </p>
+        <h3 className="titulo-sub">Correo</h3>
+        <VerificacionCorreo verificado={cuenta.datos?.correoVerificado ?? false} resultado={resultadoCorreo === 'verificado' || resultadoCorreo === 'enlace-invalido' ? resultadoCorreo : undefined} />
+        <h3 className="titulo-sub">Verificación en dos pasos</h3>
+        <SegundoFactorCuenta activo={cuenta.datos?.mfa ?? false} obligatorio={cuenta.datos?.tipoCuenta === 'SUPERADMIN'} />
         <SeguridadCuenta sesiones={sesiones.datos ?? []} />
         <dl className="ajustes-lista">
           <div>
             <dt>Recuperar la contraseña por correo</dt>
-            <dd>Todavía no disponible: requiere un proveedor de correo.</dd>
-          </div>
-          <div>
-            <dt>Verificar el correo</dt>
             <dd>Todavía no disponible.</dd>
           </div>
           <div>

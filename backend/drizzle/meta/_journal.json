@@ -78,6 +78,13 @@
       "when": 1796344187292,
       "tag": "0010_compras_planes_culqi",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796363877225,
+      "tag": "0011_docentes_habilitacion_mfa",
+      "breakpoints": true
     }
   ]
 }

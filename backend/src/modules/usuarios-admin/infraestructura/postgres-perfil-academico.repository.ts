@@ -23,7 +23,14 @@ export class PostgresPerfilAcademico implements PerfilAcademicoRepositorio {
 
   async obtener(usuarioId: string) {
     const [f] = await this.db.select().from(userAcademicProfiles).where(eq(userAcademicProfiles.userId, usuarioId)).limit(1);
-    return f ? aPerfil(f) : null;
+    // Sin nivel (cuenta docente) no hay perfil de estudiante que mostrar.
+    return f && f.educationLevel ? aPerfil(f) : null;
+  }
+
+  /** Condición de edad de cualquier cuenta (también docente, sin nivel). */
+  async condicionEdad(usuarioId: string): Promise<{ nivelEducativo: NivelEducativo | null; condicionEdad: CondicionEdad } | null> {
+    const [f] = await this.db.select({ nivel: userAcademicProfiles.educationLevel, edad: userAcademicProfiles.ageCondition }).from(userAcademicProfiles).where(eq(userAcademicProfiles.userId, usuarioId)).limit(1);
+    return f ? { nivelEducativo: (f.nivel as NivelEducativo | null) ?? null, condicionEdad: f.edad as CondicionEdad } : null;
   }
 
   async guardar(usuarioId: string, datos: DatosPerfilAcademico, ahora: Date) {

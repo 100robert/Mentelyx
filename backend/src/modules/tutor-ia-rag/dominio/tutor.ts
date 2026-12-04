@@ -111,7 +111,8 @@ export type SolicitudIa = { ruta: RutaIa; pregunta: string; historial: MensajeHi
  * Perfil del estudiante que M1 entrega a M6 (orquestación, sección 7, paso 4). `null`: la cuenta aún no tiene perfil.
  * Nunca incluye la edad exacta ni otros datos de la cuenta.
  */
-export type PerfilEstudiante = { nivelEducativo: NivelEducativo; condicionEdad: 'MENOR' | 'ADULTO' } | null;
+/** `nivelEducativo` es null en cuentas sin nivel de estudiante (Docente, ADR-099). */
+export type PerfilEstudiante = { nivelEducativo: NivelEducativo | null; condicionEdad: 'MENOR' | 'ADULTO' } | null;
 export type PerfilEstudiantePort = (actorId: string) => Promise<PerfilEstudiante>;
 
 /**

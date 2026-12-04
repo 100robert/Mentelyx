@@ -3,3 +3,13 @@
 .ajustes-apariencia fieldset.campo, .ajustes-bloque fieldset.campo { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .ajustes-apariencia fieldset.campo > legend, .ajustes-bloque fieldset.campo > legend { padding: 0; margin-block-end: var(--space-2xs); font-weight: 600; font-size: var(--fs-secundario); }
 .ajustes-apariencia p { margin: 0; }
+
+/* Correo verificado y verificación en dos pasos (ADR-099). */
+.ajustes-fila { display: grid; gap: var(--space-xs); justify-items: start; }
+.ajustes-fila p { margin: 0; }
+.segundo-factor-pasos { display: grid; gap: var(--space-md); margin: 0; padding-inline-start: 1.25rem; }
+.segundo-factor-pasos > li { display: grid; gap: var(--space-2xs); justify-items: start; }
+.segundo-factor-clave { padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); font-size: var(--fs-destacado); letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.segundo-factor-respaldo { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--space-2xs); inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.segundo-factor-respaldo code { display: block; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.ajustes-bloque .titulo-sub { margin: 0; font-size: var(--fs-cuerpo); font-weight: 600; }

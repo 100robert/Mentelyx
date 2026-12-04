@@ -7,10 +7,10 @@ import { apiCliente, mensajeDeError } from '@/lib/api-cliente';
 
 /**
  * Perfil, seguridad y preferencias de la cuenta (diseño de API, 12.3 y 12.10). Todo lo que se muestra viene del
- * servidor; cada cambio se confirma con su resultado real. Recuperar la contraseña por correo, verificar el correo y
- * eliminar la cuenta siguen sin estar disponibles (necesitan un proveedor de correo y el procedimiento de borrado).
+ * servidor; cada cambio se confirma con su resultado real. Recuperar la contraseña por correo y eliminar la cuenta
+ * siguen sin estar disponibles; la verificación del correo y el segundo factor están en `seguridad-acceso.tsx`.
  */
-export type CuentaVista = { nombre: string; correo: string; correoVerificado: boolean; creadaEn: string };
+export type CuentaVista = { nombre: string; correo: string; correoVerificado: boolean; tipoCuenta: 'ESTUDIANTE' | 'DOCENTE' | 'SUPERADMIN'; mfa: boolean; creadaEn: string };
 export type SesionVista = { id: string; creadaEn: string; expiraEn: string; actual: boolean; dispositivo: string | null };
 export type PreferenciasVista = { profundidad: 'inicial' | 'intermedio' | 'avanzado' | null; herramientasVisuales: string[]; idioma: 'es'; actualizadasEn: string | null };
 

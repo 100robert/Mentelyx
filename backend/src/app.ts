@@ -10,10 +10,10 @@ import { correlacion } from './shared/correlacion';
 import { ganchoValidacion, manejarErrores, responderFallo, responderOk, verificarOrigen, type VariablesBase } from './shared/http';
 import type { Reloj } from './shared/fechas';
 import type { SegundoPlano } from './shared/sesion';
-import { crearModuloUsuariosAdmin } from './modules/usuarios-admin';
+import { crearCorreo, crearModuloUsuariosAdmin, type CorreoPort } from './modules/usuarios-admin';
 import { crearModuloCursosContenidos } from './modules/cursos-contenidos';
 import { crearModuloEvaluacionesAprendizaje, type ModuloEvaluacionesAprendizaje } from './modules/evaluaciones-aprendizaje';
-import { crearModuloDocentesClases } from './modules/docentes-clases';
+import { crearModuloDocentesClases, MemoriaDocumentos, type ModuloDocentesClases } from './modules/docentes-clases';
 import { crearModuloSuscripcionesPagos, type ConfigPagos, type PasarelaPagosPort } from './modules/suscripciones-pagos';
 import { registrar } from './shared/registro';
 import { crearModuloTutorIaRag, type BindingIa, type ConfigIa, type ModuloTutorIaRag } from './modules/tutor-ia-rag';
@@ -61,6 +61,12 @@ export const EntornoApp = z.object({
   CULQI_LLAVE_SECRETA: z.string().optional(),
   CULQI_WEBHOOK_USUARIO: z.string().optional(),
   CULQI_WEBHOOK_CLAVE: z.string().optional(),
+  /**
+   * Correo transaccional con Resend (ADR-096). La llave es un SECRETO; el remitente (var) debe pertenecer a un dominio
+   * verificado en Resend. Sin ellos, staging y producción responden 503 al pedir la verificación (nunca la simulan).
+   */
+  RESEND_API_KEY: z.string().min(10).optional(),
+  CORREO_REMITENTE: z.string().min(3).max(200).optional(),
 });
 export type EntornoApp = z.infer<typeof EntornoApp>;
 
@@ -76,6 +82,10 @@ export type InfraestructuraApp = {
   ahora?: () => Date;
   /** Binding `AI` de Workers (solo en el despliegue). */
   ia?: BindingIa | undefined;
+  /** Documentos de habilitación (R2 privado en Workers; en memoria en las pruebas de Node). */
+  documentosHabilitacion?: Parameters<typeof crearModuloDocentesClases>[0]['documentos'];
+  /** Sustituto del proveedor de correo para pruebas (captura los enlaces de verificación). */
+  correo?: CorreoPort;
   /** Sustituto de Culqi para pruebas automatizadas (con él no hacen falta llaves). */
   pasarelaPagos?: PasarelaPagosPort;
   /** Sustitutos para pruebas: proveedor, embeddings y límite de tasa. */
@@ -140,13 +150,23 @@ export function configPagos(
   return { modo: 'test', llavePublica: publica, llaveSecreta: secreta, webhookBasic: basic };
 }
 
+/** Documentos en memoria solo en desarrollo y CI (pruebas de Node). Un despliegue sin R2 falla al iniciar, sin perder archivos. */
+function documentosEnMemoria(e: EntornoApp['ENTORNO']) {
+  if (!ENTORNOS_CON_SIMULADO.has(e)) throw new Error(`ENTORNO=${e} requiere el bucket R2 para los documentos de habilitación.`);
+  return new MemoriaDocumentos();
+}
+
 /**
  * Composición general (diseño interno, sección 2): monta los siete módulos bajo /api/v1. Los módulos no se importan
  * entre sí: M2 ↔ M5 ↔ M6 se conectan aquí mediante sus API públicas (puertos). El enlace M2 → M6 es tardío porque
  * cada uno usa una función del otro.
  */
 export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 'pool'>, infra: InfraestructuraApp) {
+  // Enlace tardío M1 → M4: al registrarse una cuenta Docente, M4 crea su perfil (M1 no importa M4).
+  const enlaceM4: { m4?: ModuloDocentesClases } = {};
   const m1 = crearModuloUsuariosAdmin({
+    correo: infra.correo ?? crearCorreo({ entorno: entorno.ENTORNO, apiKey: entorno.RESEND_API_KEY, remitente: entorno.CORREO_REMITENTE }),
+    alRegistrarDocente: (usuarioId, modalidad) => enlaceM4.m4!.crearPerfilDocente(usuarioId, modalidad),
     db: conexion.db,
     auth: {
       secret: entorno.AUTH_SECRET,
@@ -212,7 +232,14 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
     carpetas: m2.carpetas,
     ...(infra.ahora ? { ahora: infra.ahora } : {}),
   }));
-  const modulos = [m1, m2, m3, crearModuloDocentesClases(), m5, m6, crearModuloPublicidadPatrocinios()];
+  const m4 = (enlaceM4.m4 = crearModuloDocentesClases({
+    db: conexion.db,
+    cuentas: { sesion: m1.sesion, datos: m1.datosCuenta },
+    documentos: infra.documentosHabilitacion ?? documentosEnMemoria(entorno.ENTORNO),
+    secreto: entorno.AUTH_SECRET,
+    ...(infra.ahora ? { ahora: infra.ahora } : {}),
+  }));
+  const modulos = [m1, m2, m3, m4, m5, m6, crearModuloPublicidadPatrocinios()];
 
   const v1 = new OpenAPIHono<{ Variables: VariablesBase }>({ defaultHook: ganchoValidacion });
   const csrf = crearProteccionCsrf(entorno.AUTH_SECRET, entorno.ENTORNO === 'produccion' || entorno.ENTORNO === 'staging');
@@ -269,5 +296,5 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
   app.notFound((c) => responderFallo(c, 'RECURSO_NO_ENCONTRADO', 'Ruta no encontrada.'));
   app.route('/api/v1', v1);
 
-  return { app, m1, m2, m5, m6 };
+  return { app, m1, m2, m4, m5, m6 };
 }

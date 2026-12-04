@@ -16,5 +16,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/inicio/:ruta*', '/aprendizaje/:ruta*', '/examenes/:ruta*', '/fuentes/:ruta*', '/configuracion/:ruta*', '/espacios/:ruta*', '/tutor/:ruta*'],
+  matcher: ['/inicio/:ruta*', '/aprendizaje/:ruta*', '/examenes/:ruta*', '/fuentes/:ruta*', '/configuracion/:ruta*', '/espacios/:ruta*', '/tutor/:ruta*', '/habilitacion/:ruta*', '/administracion/:ruta*'],
 };

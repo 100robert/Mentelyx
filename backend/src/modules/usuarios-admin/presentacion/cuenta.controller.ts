@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { CONTRASENA_MAX, CONTRASENA_MIN, Fallo, evaluarContrasena, exito } from '@mentelyx/contratos';
+import { CONTRASENA_MAX, CONTRASENA_MIN, Fallo, TipoCuenta, evaluarContrasena, exito } from '@mentelyx/contratos';
 import { ErrorAplicacion } from '../../../shared/errores';
 import { ganchoValidacion, responderFallo, responderOk, validarContrasenaNueva, type VariablesBase } from '../../../shared/http';
 import { CredencialesInvalidas, type AutenticacionPort, type PreferenciasRepositorio } from '../dominio/autenticacion.port';
@@ -15,7 +15,7 @@ const json = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json
 const errores = { 400: { description: 'Entrada inválida', ...json(Fallo) }, 401: { description: 'Sin sesión', ...json(Fallo) }, 403: { description: 'Origen o CSRF inválido', ...json(Fallo) } };
 const HERRAMIENTAS = ['formula', 'pasos', 'grafico', 'vectores', 'tabla', 'linea-tiempo', 'codigo', 'comparacion', 'ejercicio', 'obra', 'modelo-3d', 'pdf'] as const;
 
-const Cuenta = z.object({ usuarioId: z.uuid(), nombre: z.string(), correo: z.string(), correoVerificado: z.boolean(), tipoCuenta: z.literal('ESTUDIANTE'), creadaEn: z.string() });
+const Cuenta = z.object({ usuarioId: z.uuid(), nombre: z.string(), correo: z.string(), correoVerificado: z.boolean(), tipoCuenta: TipoCuenta, mfa: z.boolean(), creadaEn: z.string() });
 const CambiarNombre = z.strictObject({ nombre: z.string().trim().min(2).max(120) });
 const Preferencias = z.strictObject({
   profundidad: z.enum(['inicial', 'intermedio', 'avanzado']).nullable(),
