@@ -73,6 +73,8 @@ const config: NextConfig = {
       },
       // Va después de la regla general: para la misma cabecera, Next.js aplica la última regla que coincide.
       { source: '/configuracion/plan', headers: [{ key: 'Content-Security-Policy', value: CSP_PAGOS }] },
+      // El enlace del correo lleva el token en la URL: sin Referer (seguridad, sección 3.3), más estricto que la regla general.
+      { source: '/api/v1/auth/correo/verificar', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ];
   },
 };
