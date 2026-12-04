@@ -56,9 +56,9 @@ await paso('SSG · / (inicio estático)', async () => {
 });
 await paso('SSG · /planes (precios IM 15)', async () => {
   const { r, texto } = await html('/planes');
-  // ADR-093: Mentelyx V1 solo muestra los planes de aprendizaje; los docentes están pospuestos.
-  exigir(r.status === 200 && texto.includes('S/ 39,90') && texto.includes('S/ 89,90') && !texto.includes('Docente Live'), 'precios de V1 incorrectos');
-  return '200 · Estándar S/ 39,90 · Premium S/ 89,90 · sin planes docentes';
+  // ADR-099: además de los planes de aprendizaje se muestran los docentes (Docente Live, sin venta).
+  exigir(r.status === 200 && texto.includes('S/ 39,90') && texto.includes('S/ 89,90') && texto.includes('Docente Inicial') && texto.includes('S/ 55'), 'precios vigentes incorrectos');
+  return '200 · Estándar S/ 39,90 · Premium S/ 89,90 · Docente Inicial S/ 55';
 });
 await paso('ISR · /biblioteca (revalidate 300 s)', async () => {
   const a = await html('/biblioteca');
