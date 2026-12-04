@@ -258,6 +258,8 @@
 | `GET` | `/api/v1/suscripciones/me/derechos` | Usuario autenticado | `ConsultarEntitlementsUseCase` | Suscripción activa, recursos del periodo por categoría (límite, extra concedido, reservado, consumido) y, para Docente Live, el saldo audiovisual |
 | `GET` | `/api/v1/pagos/liquidaciones/me` | Docente / Tutor habilitado | `ConsultarEstadoCuentaDocenteUseCase` | Estado de cuenta: pagos directos verificados, comisiones devengadas, consumo audiovisual y devoluciones (RF-28/29). Sustituye la liquidación por créditos |
 
+*(Implementación al 04/12/2026: la compra vigente es `POST /api/v1/pagos/compras` con Culqi TEST (§40 del registro de continuidad). La cuenta Estudiante compra EST_ESTANDAR/EST_PLUS/EST_PREMIUM y la cuenta Docente, DOC_INICIAL; otro plan responde 400 `TIPO_CUENTA_NO_PERMITIDO` (`PRODUCTOS_POR_TIPO_CUENTA` en contratos). DOC_LIVE no se vende hasta que existan las clases en vivo y la medición audiovisual. Con un plan docente, la reserva de almacenamiento de M2 se descuenta de `ALMACENAMIENTO_DOCUMENTAL_BYTES`.)*
+
 **Endpoints añadidos en la v2.0 (M5):**
 
 | Método | Ruta | Actor / Permiso | Caso de uso | Descripción |

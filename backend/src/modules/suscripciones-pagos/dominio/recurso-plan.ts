@@ -8,6 +8,20 @@ export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
 export const MODULOS_ORIGEN = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'] as const;
 export type ModuloOrigen = (typeof MODULOS_ORIGEN)[number];
 
+/**
+ * Recurso del que se descuenta lo que pide un módulo. Los planes docentes no traen `ALMACENAMIENTO_BYTES` sino
+ * almacenamiento documental (IM, sección 15.1: «10 GB documentales»); los archivos que M2 guarda son documentos, así
+ * que se descuentan de ahí cuando la cuenta tiene ese recurso en su periodo vigente. El resto no cambia.
+ */
+export function recursoQueDescuenta(pedido: string, vigentes: ReadonlySet<string>): string {
+  if (pedido === 'ALMACENAMIENTO_BYTES' && vigentes.has('ALMACENAMIENTO_DOCUMENTAL_BYTES')) return 'ALMACENAMIENTO_DOCUMENTAL_BYTES';
+  return pedido;
+}
+
+/** Recursos con los que una reserva del recurso pedido pudo registrarse (para reconocer un reintento). */
+export const recursosEquivalentes = (pedido: string): readonly string[] =>
+  pedido === 'ALMACENAMIENTO_BYTES' ? ['ALMACENAMIENTO_BYTES', 'ALMACENAMIENTO_DOCUMENTAL_BYTES'] : [pedido];
+
 export type SaldoRecurso = { limite: number; extra: number; reservado: number; consumido: number };
 
 export const disponibles = (s: SaldoRecurso): number => s.limite + s.extra - s.reservado - s.consumido;

@@ -85,6 +85,13 @@
       "when": 1796363877225,
       "tag": "0011_docentes_habilitacion_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796366437658,
+      "tag": "0012_compras_plan_docente",
+      "breakpoints": true
     }
   ]
 }

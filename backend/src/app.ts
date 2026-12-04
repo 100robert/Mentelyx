@@ -179,7 +179,7 @@ export function crearApp(entorno: EntornoApp, conexion: Pick<ConexionBd, 'db' | 
     db: conexion.db,
     pool: conexion.pool,
     resolverActor: m1.resolverActor,
-    correoDeSesion: m1.correoDeSesion,
+    compradorDeSesion: m1.compradorDeSesion,
     pagos: configPagos(entorno, infra.pasarelaPagos),
     ...(infra.reloj ? { reloj: infra.reloj } : {}),
   });

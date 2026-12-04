@@ -33,8 +33,14 @@ export function crearModuloUsuariosAdmin(deps: { db: BdDrizzle; auth: ConfigAuth
     })(),
     /** API pública: actor autenticado según la sesión del servidor. */
     resolverActor,
-    /** API pública para M5 (cargo de Culqi): correo de la sesión vigente; nunca se toma del cuerpo de la petición. */
-    correoDeSesion: async (cabeceras: Headers) => (await autenticacion.obtenerSesion(cabeceras))?.correo ?? null,
+    /**
+     * API pública para M5 (cargo de Culqi y planes por tipo de cuenta): correo y tipo de cuenta de la sesión vigente;
+     * nunca se toman del cuerpo de la petición.
+     */
+    compradorDeSesion: async (cabeceras: Headers) => {
+      const s = await autenticacion.obtenerSesion(cabeceras);
+      return s ? { correo: s.correo, tipoCuenta: s.tipoCuenta } : null;
+    },
     /**
      * API pública para M6 (orquestación, sección 7, paso 4: `consultarCondicionEdad`): nivel y condición de edad.
      * Nunca expone otros datos de la cuenta. `null` si la cuenta aún no tiene perfil.

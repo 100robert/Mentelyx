@@ -52,7 +52,7 @@ const almacen = new MemoriaAlmacenObjetos();
 let pasarela = new PasarelaDePrueba();
 
 type R = { estado: number; cuerpo: { ok: boolean; data: any; error?: { code: string; details?: any } }; cookies: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const app = (entorno: Record<string, unknown> = {}) =>
+const crear = (entorno: Record<string, unknown> = {}) =>
   crearApp(EntornoApp.parse({ ...base, ...entorno }), conexion, {
     almacen,
     mongo: async () => db,
@@ -60,7 +60,8 @@ const app = (entorno: Record<string, unknown> = {}) =>
     limiteTasa: { consumir: async () => ({ permitido: true as const }) },
     embeddings: null,
     pasarelaPagos: pasarela,
-  }).app;
+  });
+const app = (entorno: Record<string, unknown> = {}) => crear(entorno).app;
 
 async function pedir(ruta: string, init: RequestInit & { cookie?: string; clave?: string } = {}): Promise<R> {
   const a = app();
@@ -97,6 +98,15 @@ async function cuenta(): Promise<string> {
   expect(r.estado).toBe(201);
   return r.cookies;
 }
+/** Cuenta Docente (ADR-099): registro diferenciado, sin nivel educativo. */
+async function cuentaDocente(): Promise<{ cookie: string; usuarioId: string }> {
+  const r = await pedir('/auth/registro', {
+    method: 'POST',
+    body: JSON.stringify({ nombre: 'Docente Ficticia', correo: `doc-${crypto.randomUUID().slice(0, 8)}@ejemplo.test`, contrasena: 'Mi cuaderno tiene hojas azules', tipoCuenta: 'DOCENTE', modalidad: 'LIBRE', condicionEdad: 'ADULTO' }),
+  });
+  expect(r.estado).toBe(201);
+  return { cookie: r.cookies, usuarioId: r.cuerpo.data.usuarioId };
+}
 const clave = () => `compra-${crypto.randomUUID()}`;
 const token = (tipo = 'exito') => `tkn_test_${tipo}${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const comprar = (cookie: string, producto: string, tk: string, k = clave()) =>
@@ -126,6 +136,7 @@ describe('M5 · compra de planes (Culqi TEST, pasarela de prueba)', () => {
       { producto: 'EST_ESTANDAR', montoCentimos: 3990, moneda: 'PEN', periodicidad: 'MENSUAL' },
       { producto: 'EST_PLUS', montoCentimos: 5990, moneda: 'PEN', periodicidad: 'MENSUAL' },
       { producto: 'EST_PREMIUM', montoCentimos: 8990, moneda: 'PEN', periodicidad: 'MENSUAL' },
+      { producto: 'DOC_INICIAL', montoCentimos: 5500, moneda: 'PEN', periodicidad: 'MENSUAL' },
     ]);
   });
 
@@ -185,8 +196,47 @@ describe('M5 · compra de planes (Culqi TEST, pasarela de prueba)', () => {
     const conMonto = await pedir('/pagos/compras', { method: 'POST', cookie, clave: clave(), body: JSON.stringify({ producto: 'EST_PREMIUM', token: token(), montoCentimos: 100 }) });
     expect(conMonto.estado).toBe(400);
     expect((await comprar(cookie, 'EST_PREMIUM', 'tkn_live_abcdefghijkl')).estado).toBe(400);
-    expect((await comprar(cookie, 'DOC_INICIAL', token())).estado).toBe(400);
+    expect((await comprar(cookie, 'DOC_LIVE', token())).estado).toBe(400);
     expect((await pedir('/pagos/compras', { method: 'POST', cookie, body: JSON.stringify({ producto: 'EST_PLUS', token: token() }) })).cuerpo.error?.code).toBe('CLAVE_IDEMPOTENCIA_REQUERIDA');
+  });
+
+  it('cada tipo de cuenta compra solo sus planes: Docente Inicial para docentes, Estudiante para estudiantes', async () => {
+    pasarela = new PasarelaDePrueba();
+    const estudiante = await comprar(await cuenta(), 'DOC_INICIAL', token());
+    expect(estudiante.estado).toBe(400);
+    expect(estudiante.cuerpo.error?.code).toBe('TIPO_CUENTA_NO_PERMITIDO');
+    const { cookie } = await cuentaDocente();
+    const docente = await comprar(cookie, 'EST_ESTANDAR', token());
+    expect(docente.estado).toBe(400);
+    expect(docente.cuerpo.error?.code).toBe('TIPO_CUENTA_NO_PERMITIDO');
+    expect(pasarela.cargosCreados).toBe(0);
+  });
+
+  it('Docente Inicial (S/55): activa sus recursos y el almacenamiento se descuenta del documental', async () => {
+    pasarela = new PasarelaDePrueba();
+    const { cookie, usuarioId } = await cuentaDocente();
+    expect((await derechos(cookie)).producto).toBe('EST_GRATUITO');
+    const r = await comprar(cookie, 'DOC_INICIAL', token());
+    expect(r.cuerpo.data).toMatchObject({ producto: 'DOC_INICIAL', montoCentimos: 5500, estado: 'PAGADA' });
+    const d = await derechos(cookie);
+    // Se informa el plan pagado aunque sigan filas del gratuito que el plan docente no incluye (hasta fin de mes).
+    expect(d.producto).toBe('DOC_INICIAL');
+    expect(d.periodo.fin).toBe(r.cuerpo.data.periodo.fin);
+    const limite = (c: string) => d.recursos.find((x) => x.recurso === c)?.limite;
+    expect([limite('DOCUMENTO_EQUIVALENTE'), limite('CONSULTA_GENERAL'), limite('CONSULTA_TECNICA'), limite('RAZONAMIENTO_PROFUNDO'), limite('ILUSTRACION_ESTANDAR')]).toEqual([30, 100, 50, 10, 30]);
+    expect(limite('ALMACENAMIENTO_DOCUMENTAL_BYTES')).toBe(10_000_000_000);
+
+    // M2 pide ALMACENAMIENTO_BYTES; con el plan docente vigente se descuenta de los 10 GB documentales.
+    const recursos = crear().m5.recursosDePlan('M2');
+    const operationKey = `m2:prueba:${crypto.randomUUID()}`;
+    const cmd = { actorId: usuarioId, recurso: 'ALMACENAMIENTO_BYTES', cantidad: 2_000_000, operationKey };
+    const reserva = await recursos.reservarRecursoPlan(cmd);
+    expect(reserva).toMatchObject({ estado: 'RESERVADO', disponibles: 10_000_000_000 - 2_000_000, repetida: false });
+    expect(await recursos.reservarRecursoPlan(cmd)).toMatchObject({ estado: 'RESERVADO', situacion: 'PENDIENTE', repetida: true });
+    await recursos.confirmarRecursoPlan({ operationKey });
+    const tras = await derechos(cookie);
+    expect(tras.recursos.find((x) => x.recurso === 'ALMACENAMIENTO_DOCUMENTAL_BYTES')!.consumido).toBe(2_000_000);
+    expect(tras.recursos.find((x) => x.recurso === 'ALMACENAMIENTO_BYTES')?.consumido ?? 0).toBe(0);
   });
 
   it('dos compras simultáneas con claves distintas: un solo cargo', async () => {

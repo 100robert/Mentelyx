@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { configPagos } from '../../../app';
 import { cargoEnEvento } from '../aplicacion/compras-plan.use-cases';
-import { cargoCorrespondeACompra, finDelPeriodoPagado, precioEnCentimos } from '../dominio/compra-plan';
+import { cargoCorrespondeACompra, finDelPeriodoPagado, precioEnCentimos, puedeComprar } from '../dominio/compra-plan';
+import { recursoQueDescuenta, recursosEquivalentes } from '../dominio/recurso-plan';
 import { CulqiPasarela, interpretarCargo, interpretarError } from '../infraestructura/culqi-pasarela.adapter';
 
 describe('M5 · reglas de compra de planes', () => {
+  it('cada tipo de cuenta compra solo sus planes (ADR-099); la administración no compra', () => {
+    expect(puedeComprar('ESTUDIANTE', 'EST_PLUS')).toBe(true);
+    expect(puedeComprar('ESTUDIANTE', 'DOC_INICIAL')).toBe(false);
+    expect(puedeComprar('DOCENTE', 'DOC_INICIAL')).toBe(true);
+    expect(puedeComprar('DOCENTE', 'EST_ESTANDAR')).toBe(false);
+    expect(puedeComprar('SUPERADMIN', 'EST_ESTANDAR')).toBe(false);
+  });
+
+  it('el almacenamiento de un plan docente se descuenta del documental; el resto no cambia', () => {
+    expect(recursoQueDescuenta('ALMACENAMIENTO_BYTES', new Set(['ALMACENAMIENTO_BYTES', 'ALMACENAMIENTO_DOCUMENTAL_BYTES']))).toBe('ALMACENAMIENTO_DOCUMENTAL_BYTES');
+    expect(recursoQueDescuenta('ALMACENAMIENTO_BYTES', new Set(['ALMACENAMIENTO_BYTES']))).toBe('ALMACENAMIENTO_BYTES');
+    expect(recursoQueDescuenta('CONSULTA_GENERAL', new Set(['ALMACENAMIENTO_DOCUMENTAL_BYTES']))).toBe('CONSULTA_GENERAL');
+    expect(recursosEquivalentes('CONSULTA_TECNICA')).toEqual(['CONSULTA_TECNICA']);
+  });
+
   it('convierte el precio decimal a céntimos sin coma flotante', () => {
     expect(precioEnCentimos('39.90')).toBe(3990);
     expect(precioEnCentimos('59.9')).toBe(5990);

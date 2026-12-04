@@ -1,14 +1,20 @@
-import type { EstadoCompra, ProductoComprable } from '@mentelyx/contratos';
+import { PRODUCTOS_POR_TIPO_CUENTA, type EstadoCompra, type ProductoComprable, type TipoCuenta } from '@mentelyx/contratos';
 
 /**
  * Reglas de la compra de un plan (M5; ADR-082, ADR-093). Puras: sin E/S ni proveedor. El precio sale siempre de la
  * versión comercial guardada en M5; el cliente nunca lo envía.
  */
 
-/** Planes que se pueden comprar en V1 (ADR-093: solo Estudiante; los docentes quedan pospuestos). */
-export const PRODUCTOS_COMPRABLES_V1: readonly ProductoComprable[] = ['EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM'];
+/** Planes que se pueden comprar (ADR-093 y ADR-099: Estudiante y Docente Inicial; Docente Live aún no se vende). */
+export const PRODUCTOS_COMPRABLES_V1: readonly ProductoComprable[] = ['EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM', 'DOC_INICIAL'];
 
-export const NOMBRE_PLAN: Readonly<Record<ProductoComprable, string>> = { EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium' };
+export const NOMBRE_PLAN: Readonly<Record<ProductoComprable, string>> = { EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium', DOC_INICIAL: 'Docente Inicial' };
+
+/** Cada tipo de cuenta compra solo sus planes; la administración no compra planes. */
+export function puedeComprar(tipoCuenta: TipoCuenta, producto: ProductoComprable): boolean {
+  if (tipoCuenta === 'SUPERADMIN') return false;
+  return (PRODUCTOS_POR_TIPO_CUENTA[tipoCuenta] as readonly ProductoComprable[]).includes(producto);
+}
 
 /**
  * Convierte el precio decimal de PostgreSQL (`numeric(12,2)`, p. ej. "39.90") a céntimos enteros sin pasar por coma

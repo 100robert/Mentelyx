@@ -2117,3 +2117,21 @@ Evidencia: [`evidencias/integraciones/fase-b-2026-12-04.json`](../../05-evaluaci
 4. No se implementó `GET /docentes/:id` (perfil público), porque aún no lo consume ninguna pantalla.
 
 **Pendiente antes de publicar.** Aplicar 0011 en Neon (desarrollo/demostración) requiere autorización: el código desplegado lee `users.account_type`, y sin la migración fallarían el registro y la sesión.
+
+## 43. Suscripción docente: Docente Inicial con Culqi (04/12/2026, Claude Code; sin desplegar)
+
+**Implementado (bloque 5).** Reutiliza la compra con Culqi de M5 (§40), los precios y los límites de la migración 0001 (IM, sección 15.1). No se añadió ningún requisito comercial.
+
+- **Migración 0012** (`0012_compras_plan_docente`): `pp_producto_ck` admite `DOC_INICIAL`. Aplicada en el Docker local; **no está aplicada en Neon.**
+- **Planes por tipo de cuenta** (`PRODUCTOS_POR_TIPO_CUENTA` en contratos): la cuenta Estudiante compra EST_ESTANDAR/PLUS/PREMIUM y la cuenta Docente, DOC_INICIAL (S/55). Otro plan responde 400 `TIPO_CUENTA_NO_PERMITIDO` antes de crear el cargo. M5 lee el correo y el tipo de cuenta de la sesión mediante `compradorDeSesion` de M1. La suscripción no habilita para enseñar (IM, sección 15).
+- **Docente Live** no se vende: depende de las clases en vivo y de la medición audiovisual (IM, sección 15.2), que no existen. `/planes` lo muestra con su precio aprobado y «Aún no disponible».
+- **Almacenamiento.** Docente Inicial trae `ALMACENAMIENTO_DOCUMENTAL_BYTES` (10 GB) y no `ALMACENAMIENTO_BYTES`. Cuando la cuenta tiene almacenamiento documental vigente, M5 descuenta de él lo que M2 reserva como almacenamiento; un reintento con la misma clave se reconoce. Sin esto, la cuenta docente no podría subir archivos al terminar el mes del Gratuito.
+- **Derechos.** Al comprar a mitad de mes, las filas del Gratuito que el plan docente no incluye siguen hasta el fin de su mes. `GET /suscripciones/me/derechos` informa el producto y el periodo del plan pagado.
+- **Frontend.** `/planes` muestra la tabla docente y un enlace a `/auth/registro?tipo=docente`. `/configuracion/plan` ofrece solo los planes del tipo de cuenta y explica cuando el plan elegido es de otro tipo. Configuración muestra los recursos docentes y oculta el almacenamiento del Gratuito con un plan docente.
+- **Recursos marcados «Aún no disponible»:** documentos educativos, almacenamiento de video y transferencia audiovisual, porque ningún módulo los consume todavía.
+- **Pruebas.** Compra docente activada con S/55, límites de la versión, descuento del almacenamiento documental y rechazo cruzado de planes: 12/12 de integración de compras y unitarias de las reglas.
+
+**Pendientes.**
+- La cuenta docente sin plan recibe la base Gratuito de Estudiante: la documentación no define un plan docente gratuito.
+- Validar en el navegador las páginas autenticadas: la API local en marcha corría código anterior a 0011.
+- Aplicar 0011 y 0012 en Neon antes de publicar (requiere autorización).

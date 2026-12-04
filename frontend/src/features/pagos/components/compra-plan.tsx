@@ -25,7 +25,7 @@ declare global {
 }
 
 const SCRIPT_CULQI = 'https://js.culqi.com/checkout-js';
-const NOMBRE: Record<ProductoComprable, string> = { EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium' };
+const NOMBRE: Record<ProductoComprable, string> = { EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium', DOC_INICIAL: 'Docente Inicial' };
 const soles = (centimos: number) => `S/ ${(centimos / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fecha = (iso: string) => new Date(`${iso}T12:00:00-05:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima' });
 

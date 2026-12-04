@@ -1,13 +1,14 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { Compra, ConfiguracionPagos, CrearCompraRequest, Fallo, exito, z } from '@mentelyx/contratos';
+import { Compra, ConfiguracionPagos, CrearCompraRequest, Fallo, exito, z, type TipoCuenta } from '@mentelyx/contratos';
 import type { Context } from 'hono';
 import { CabeceraIdempotencia, ganchoValidacion, responderFallo, responderOk, type VariablesBase } from '../../../shared/http';
 import { registrar } from '../../../shared/registro';
 import { exigirActor, exigirClaveIdempotencia, type ResolverActor } from '../../../shared/sesion';
+import type { CompradorSesion } from '../dominio/pasarela-pagos.port';
 
 const json = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json': { schema } } });
 const fallos = {
-  400: { description: 'Entrada inválida o plan de pago ya vigente', ...json(Fallo) },
+  400: { description: 'Entrada inválida, plan de pago ya vigente o plan de otro tipo de cuenta', ...json(Fallo) },
   401: { description: 'Sin sesión', ...json(Fallo) },
   404: { description: 'No encontrado', ...json(Fallo) },
   409: { description: 'Otro pago en proceso', ...json(Fallo) },
@@ -42,9 +43,9 @@ const rutas = {
 
 export function crearRutasPagos(deps: {
   resolverActor: ResolverActor;
-  correoDeSesion: (cabeceras: Headers) => Promise<string | null>;
+  compradorDeSesion: (cabeceras: Headers) => Promise<CompradorSesion | null>;
   configuracion: () => Promise<ConfiguracionPagos>;
-  comprar: (cmd: { actorId: string; correo: string; claveIdempotencia: string; entrada: unknown }) => Promise<Compra>;
+  comprar: (cmd: { actorId: string; correo: string; tipoCuenta: TipoCuenta; claveIdempotencia: string; entrada: unknown }) => Promise<Compra>;
   consultar: (actorId: string, compraId: string) => Promise<Compra>;
 }) {
   const app = new OpenAPIHono<{ Variables: VariablesBase }>({ defaultHook: ganchoValidacion });
@@ -58,10 +59,10 @@ export function crearRutasPagos(deps: {
   app.openapi(rutas.comprar, async (c) => {
     const actorId = await exigirActor(deps.resolverActor, c.req.raw.headers);
     const claveIdempotencia = exigirClaveIdempotencia(c.req.raw.headers);
-    const correo = await deps.correoDeSesion(c.req.raw.headers);
-    if (!correo) return responderFallo(c, 'NO_AUTENTICADO', 'Inicia sesión para continuar.') as never;
+    const comprador = await deps.compradorDeSesion(c.req.raw.headers);
+    if (!comprador) return responderFallo(c, 'NO_AUTENTICADO', 'Inicia sesión para continuar.') as never;
     sinCache(c);
-    return responderOk(c, await deps.comprar({ actorId, correo, claveIdempotencia, entrada: c.req.valid('json') })) as never;
+    return responderOk(c, await deps.comprar({ actorId, ...comprador, claveIdempotencia, entrada: c.req.valid('json') })) as never;
   });
   app.openapi(rutas.compra, async (c) => {
     const actorId = await exigirActor(deps.resolverActor, c.req.raw.headers);

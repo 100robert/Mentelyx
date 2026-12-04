@@ -16,7 +16,9 @@ export const crearConsultarDerechos =
       await libro.asegurarPlanGratuito({ actorId, hoy, ...periodoMensual(hoy), policyVersion: VERSION_COMERCIAL_VIGENTE });
       recursos = await consulta.recursosVigentes(actorId, hoy);
     }
-    const [primero] = recursos;
+    // Al comprar a mitad de mes, los recursos del gratuito que el plan pagado no incluye siguen hasta el fin de su
+    // mes; el producto y el periodo que se informan son los del plan pagado.
+    const primero = recursos.find((r) => r.producto !== 'EST_GRATUITO') ?? recursos[0];
     if (!primero) return null;
     return {
       producto: primero.producto,

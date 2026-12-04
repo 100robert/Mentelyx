@@ -11,6 +11,7 @@ const Marca = () => <span className="etiqueta etiqueta-pendiente">Aún no dispon
  * Culqi, que solo se aplica al cargarla.
  */
 function AccionPlan({ plan }: { plan: Plan }) {
+  if (plan.aunNoDisponible) return <Marca />;
   if (plan.codigo === 'EST_GRATUITO')
     return (
       <a href="/auth/registro" className="boton boton-secundario plan-accion">
@@ -26,7 +27,7 @@ function AccionPlan({ plan }: { plan: Plan }) {
 
 export const metadata: Metadata = {
   title: 'Planes',
-  description: 'Empieza gratis con Mentelyx y amplía tu capacidad de aprendizaje cuando lo necesites.',
+  description: 'Empieza gratis con Mentelyx, amplía tu capacidad de aprendizaje cuando lo necesites y conoce los planes docentes.',
 };
 /** SSG: precios y recursos de la versión comercial vigente (IM, secciones 14 y 15). */
 export const dynamic = 'force-static';
@@ -120,8 +121,12 @@ export default function Planes() {
         <h1>Planes</h1>
         <p className="suave">Recursos mensuales por categoría. Los planes superiores amplían la capacidad sin quitar funciones al Gratuito.</p>
       </header>
-      {/* Mentelyx V1 (ADR-093) solo ofrece los planes de aprendizaje; los planes docentes siguen en features/planes, pospuestos. */}
       <TablaPlanes id="planes-ESTUDIANTE" titulo="Planes de aprendizaje" planes={PLANES.filter((p) => p.publico === 'ESTUDIANTE')} />
+      {/* ADR-099: Docente Inicial se contrata con una cuenta docente; la suscripción no habilita para enseñar. */}
+      <TablaPlanes id="planes-DOCENTE" titulo="Planes docentes" planes={PLANES.filter((p) => p.publico === 'DOCENTE')} />
+      <p className="suave">
+        Los planes docentes se contratan con una cuenta docente: <a href="/auth/registro?tipo=docente">crear una cuenta para enseñar</a>. Contratar un plan no habilita para dar tutorías: la habilitación se solicita aparte, en la sección Docencia.
+      </p>
       <p className="mensaje mensaje-info">
         <Icono nombre="info" />
         <span>

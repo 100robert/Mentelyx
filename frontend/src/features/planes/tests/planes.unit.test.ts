@@ -12,9 +12,27 @@ describe('planes: presentación comercial', () => {
     ]);
   });
   it('marca como aún no disponibles solo recursos que existen en los planes, sin quitarlos', () => {
-    const nombres = new Set(PLANES.filter((p) => p.publico === 'ESTUDIANTE').flatMap((p) => p.recursos.map(([n]) => n)));
+    const nombres = new Set(PLANES.flatMap((p) => p.recursos.map(([n]) => n)));
     for (const n of RECURSOS_AUN_NO_DISPONIBLES.nombres) expect(nombres.has(n)).toBe(true);
     expect(RECURSOS_AUN_NO_DISPONIBLES.nombres).not.toContain('Consultas generales');
-    expect(RECURSOS_AUN_NO_DISPONIBLES.codigos).toEqual(['RAZONAMIENTO_PROFUNDO', 'EVALUACION_EQUIVALENTE', 'ILUSTRACION_ESTANDAR']);
+    expect(RECURSOS_AUN_NO_DISPONIBLES.nombres).not.toContain('Almacenamiento documental');
+    expect(RECURSOS_AUN_NO_DISPONIBLES.codigos).toEqual(['RAZONAMIENTO_PROFUNDO', 'EVALUACION_EQUIVALENTE', 'ILUSTRACION_ESTANDAR', 'DOCUMENTO_EQUIVALENTE', 'ALMACENAMIENTO_VIDEO_BYTES', 'TRANSFERENCIA_AUDIOVISUAL_BYTES']);
+  });
+  it('conserva precios y límites de los planes docentes; Docente Live se muestra sin venta (IM, sección 15)', () => {
+    const docentes = PLANES.filter((p) => p.publico === 'DOCENTE');
+    expect(docentes.map((p) => [p.codigo, p.precio, p.aunNoDisponible ?? false])).toEqual([
+      ['DOC_INICIAL', 'S/ 55', false],
+      ['DOC_LIVE', 'S/ 100', true],
+    ]);
+    expect(Object.fromEntries(docentes[0]!.recursos)).toEqual({
+      'Documentos educativos': '30',
+      'Consultas generales': '100',
+      'Consultas técnicas': '50',
+      'Razonamiento profundo': '10',
+      Ilustraciones: '30',
+      'Almacenamiento documental': '10 GB',
+      'Almacenamiento de video': '5 GB',
+      'Transferencia audiovisual': '10 GB',
+    });
   });
 });

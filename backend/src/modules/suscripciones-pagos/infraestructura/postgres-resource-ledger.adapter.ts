@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { BdDrizzle, TxDrizzle } from '../../../shared/bd/conexion';
 import { registrarEnOutbox } from '../../../shared/bd/mensajeria';
 import { ErrorAplicacion } from '../../../shared/errores';
-import { claveReintegro, disponibles, situacionReserva, type ModuloOrigen, type SaldoRecurso, type TipoMovimiento } from '../dominio/recurso-plan';
+import { claveReintegro, disponibles, recursoQueDescuenta, recursosEquivalentes, situacionReserva, type ModuloOrigen, type SaldoRecurso, type TipoMovimiento } from '../dominio/recurso-plan';
 import type { LibroRecursosPort, ResultadoMovimiento, ResultadoReserva } from '../dominio/libro-recursos.port';
 import { inboxEvents, outboxEvents, resourceBalances as rb, resourceLedgerEntries as rle } from './schema';
 
@@ -74,6 +74,17 @@ function exigirMismoOrigen(m: Pick<FilaMovimiento, 'sourceModule'>, origen: Modu
 export class PostgresLibroRecursos implements LibroRecursosPort {
   constructor(private readonly db: BdDrizzle) {}
 
+  /** Solo el almacenamiento tiene equivalente (ver `recursoQueDescuenta`); para el resto no se consulta nada. */
+  private async recursoQueDescuenta(tx: TxDrizzle, actorId: string, pedido: string, hoy: string): Promise<string> {
+    const candidatos = recursosEquivalentes(pedido);
+    if (candidatos.length === 1) return pedido;
+    const filas = await tx
+      .select({ recurso: rb.resourceCode })
+      .from(rb)
+      .where(and(eq(rb.userId, actorId), inArray(rb.resourceCode, [...candidatos]), lte(rb.periodStart, hoy), gt(rb.periodEnd, hoy)));
+    return recursoQueDescuenta(pedido, new Set(filas.map((f) => f.recurso)));
+  }
+
   reservar(cmd: Parameters<LibroRecursosPort['reservar']>[0]): Promise<ResultadoReserva> {
     const cantidad = String(cmd.cantidad);
     return conReintentos(() =>
@@ -83,7 +94,7 @@ export class PostgresLibroRecursos implements LibroRecursosPort {
           // Misma clave, mismo efecto: no se toca el saldo; se informa la situación actual de esa reserva.
           if (
             previa.userId !== cmd.actorId ||
-            previa.resourceCode !== cmd.recurso ||
+            !recursosEquivalentes(cmd.recurso).includes(previa.resourceCode) ||
             Number(previa.quantity) !== cmd.cantidad ||
             previa.sourceModule !== cmd.origen
           ) {
@@ -97,7 +108,8 @@ export class PostgresLibroRecursos implements LibroRecursosPort {
             repetida: true,
           };
         }
-        const vigente = and(eq(rb.userId, cmd.actorId), eq(rb.resourceCode, cmd.recurso), lte(rb.periodStart, cmd.hoy), gt(rb.periodEnd, cmd.hoy));
+        const recurso = await this.recursoQueDescuenta(tx, cmd.actorId, cmd.recurso, cmd.hoy);
+        const vigente = and(eq(rb.userId, cmd.actorId), eq(rb.resourceCode, recurso), lte(rb.periodStart, cmd.hoy), gt(rb.periodEnd, cmd.hoy));
         // UPDATE condicional (persistencia, sección 10.2): la comprobación y el incremento son un solo paso atómico.
         // Si dos llamadas con la misma clave llegan a la vez, la segunda choca con UNIQUE(entry_type, operation_key),
         // su transacción se deshace entera (también el incremento) y el reintento la resuelve como repetida.
@@ -115,7 +127,7 @@ export class PostgresLibroRecursos implements LibroRecursosPort {
         await tx.insert(rle).values({
           userId: cmd.actorId,
           periodStart: saldo.periodStart,
-          resourceCode: cmd.recurso,
+          resourceCode: recurso,
           entryType: 'RESERVA',
           quantity: cantidad,
           operationKey: cmd.operationKey,

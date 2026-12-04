@@ -1,9 +1,10 @@
 /**
  * Planes y recursos del piloto «piloto-2026-11-20» (IM, secciones 14, 15.1 y 15.2; migración 0001 de M5).
  * Copia de presentación para la página pública estática: la autoridad comercial es M5. MB/GB en unidades SI.
- * Los planes docentes se conservan, pero no se muestran en Mentelyx V1 (ADR-093: funciones docentes pospuestas).
+ * Docente Inicial se contrata con una cuenta docente (ADR-099); Docente Live se muestra sin venta (`aunNoDisponible`)
+ * hasta que existan las clases en vivo y la medición audiovisual (IM, sección 15.2).
  */
-export type Plan = { codigo: string; nombre: string; precio: string; publico: 'ESTUDIANTE' | 'DOCENTE'; recursos: Array<[string, string]>; nota?: string };
+export type Plan = { codigo: string; nombre: string; precio: string; publico: 'ESTUDIANTE' | 'DOCENTE'; recursos: Array<[string, string]>; nota?: string; aunNoDisponible?: true };
 
 /**
  * Recursos incluidos en los planes cuya función todavía no existe en la aplicación (26/11/2026): ningún módulo los consume.
@@ -12,8 +13,8 @@ export type Plan = { codigo: string; nombre: string; precio: string; publico: 'E
  * sí se consumen hoy.
  */
 export const RECURSOS_AUN_NO_DISPONIBLES = {
-  nombres: ['Razonamiento profundo', 'Evaluaciones de 15 preguntas', 'Ilustraciones'] as readonly string[],
-  codigos: ['RAZONAMIENTO_PROFUNDO', 'EVALUACION_EQUIVALENTE', 'ILUSTRACION_ESTANDAR'] as readonly string[],
+  nombres: ['Razonamiento profundo', 'Evaluaciones de 15 preguntas', 'Ilustraciones', 'Documentos educativos', 'Almacenamiento de video', 'Transferencia audiovisual'] as readonly string[],
+  codigos: ['RAZONAMIENTO_PROFUNDO', 'EVALUACION_EQUIVALENTE', 'ILUSTRACION_ESTANDAR', 'DOCUMENTO_EQUIVALENTE', 'ALMACENAMIENTO_VIDEO_BYTES', 'TRANSFERENCIA_AUDIOVISUAL_BYTES'] as readonly string[],
 };
 export const NOTA_AUN_NO_DISPONIBLE = 'Los recursos marcados como «aún no disponible» forman parte de cada plan, pero su función todavía no está en Mentelyx: no se pueden usar ni se descuentan.';
 
@@ -34,5 +35,5 @@ export const PLANES: Plan[] = [
   { codigo: 'EST_PLUS', nombre: 'Plus', precio: 'S/ 59,90', publico: 'ESTUDIANTE', recursos: [['Consultas generales', '450'], ['Consultas técnicas', '200'], ['Razonamiento profundo', '50'], ['Evaluaciones de 15 preguntas', '20'], ['Ilustraciones', '25'], ['Almacenamiento', '5 GB']] },
   { codigo: 'EST_PREMIUM', nombre: 'Premium', precio: 'S/ 89,90', publico: 'ESTUDIANTE', recursos: [['Consultas generales', '750'], ['Consultas técnicas', '350'], ['Razonamiento profundo', '100'], ['Evaluaciones de 15 preguntas', '40'], ['Ilustraciones', '50'], ['Almacenamiento', '10 GB']] },
   { codigo: 'DOC_INICIAL', nombre: 'Docente Inicial', precio: 'S/ 55', publico: 'DOCENTE', recursos: DOCENTE },
-  { codigo: 'DOC_LIVE', nombre: 'Docente Live', precio: 'S/ 100', publico: 'DOCENTE', nota: 'Inicial mensual; incluye las capacidades del plan Docente Inicial.', recursos: DOCENTE },
+  { codigo: 'DOC_LIVE', nombre: 'Docente Live', precio: 'S/ 100', publico: 'DOCENTE', aunNoDisponible: true, nota: 'Importe inicial mensual; incluye las capacidades de Docente Inicial y permite dar clases en vivo con la habilitación aprobada. Se podrá contratar cuando las clases en vivo estén disponibles.', recursos: DOCENTE },
 ];

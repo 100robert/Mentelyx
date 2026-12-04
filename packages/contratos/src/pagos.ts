@@ -5,8 +5,18 @@ import { z } from './zod';
  * del cliente al servidor: el cliente elige un producto y entrega el token de la tarjeta emitido por Culqi Checkout.
  * Mientras no exista la afiliación de producción, el modo es TEST y el servidor rechaza cualquier llave LIVE.
  */
-export const ProductoComprable = z.enum(['EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM']);
+export const ProductoComprable = z.enum(['EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM', 'DOC_INICIAL']);
 export type ProductoComprable = z.infer<typeof ProductoComprable>;
+
+/**
+ * Planes que puede comprar cada tipo de cuenta (ADR-099): la cuenta Estudiante compra planes de Estudiante y la cuenta
+ * Docente, Docente Inicial (IM, sección 15.1). Docente Live (sección 15.2) no se vende hasta que existan las clases en
+ * vivo y la medición audiovisual. Pagar una suscripción docente no habilita para enseñar (IM, sección 15).
+ */
+export const PRODUCTOS_POR_TIPO_CUENTA = {
+  ESTUDIANTE: ['EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM'],
+  DOCENTE: ['DOC_INICIAL'],
+} as const satisfies Record<'ESTUDIANTE' | 'DOCENTE', readonly ProductoComprable[]>;
 
 export const ModoPagos = z.enum(['deshabilitado', 'test']);
 export type ModoPagos = z.infer<typeof ModoPagos>;

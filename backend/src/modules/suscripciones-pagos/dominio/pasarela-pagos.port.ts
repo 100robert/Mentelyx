@@ -1,4 +1,7 @@
-import type { EstadoCompra, ProductoComprable } from '@mentelyx/contratos';
+import type { EstadoCompra, ProductoComprable, TipoCuenta } from '@mentelyx/contratos';
+
+/** Datos de la sesión que M5 necesita para cobrar (API pública de M1). */
+export type CompradorSesion = { correo: string; tipoCuenta: TipoCuenta };
 
 /**
  * Resultado de un cargo según el proveedor (ADR-005: la pasarela es sustituible; ADR-082: Culqi es el adaptador).

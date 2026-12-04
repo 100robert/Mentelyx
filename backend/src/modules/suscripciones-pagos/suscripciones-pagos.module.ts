@@ -14,7 +14,7 @@ import { crearIniciarRecursosDelPeriodo } from './aplicacion/iniciar-recursos-de
 import { crearLiberarRecurso } from './aplicacion/liberar-recurso.use-case';
 import { crearReintegrarRecurso } from './aplicacion/reintegrar-recurso.use-case';
 import { crearReservarRecurso } from './aplicacion/reservar-recurso.use-case';
-import type { PasarelaPagosPort } from './dominio/pasarela-pagos.port';
+import type { CompradorSesion, PasarelaPagosPort } from './dominio/pasarela-pagos.port';
 import type { ModuloOrigen } from './dominio/recurso-plan';
 import { CulqiPasarela } from './infraestructura/culqi-pasarela.adapter';
 import { crearKyselyM5 } from './infraestructura/kysely';
@@ -41,8 +41,8 @@ export function crearModuloSuscripcionesPagos(deps: {
   db: BdDrizzle;
   pool: unknown;
   resolverActor: ResolverActor;
-  /** API pública de M1: correo de la sesión (Culqi lo exige en el cargo). */
-  correoDeSesion?: (cabeceras: Headers) => Promise<string | null>;
+  /** API pública de M1: correo (Culqi lo exige en el cargo) y tipo de cuenta (planes que puede comprar) de la sesión. */
+  compradorDeSesion?: (cabeceras: Headers) => Promise<CompradorSesion | null>;
   pagos?: ConfigPagos;
   reloj?: Reloj;
 }) {
@@ -74,7 +74,7 @@ export function crearModuloSuscripcionesPagos(deps: {
         '/',
         crearRutasPagos({
           resolverActor: deps.resolverActor,
-          correoDeSesion: deps.correoDeSesion ?? (async () => null),
+          compradorDeSesion: deps.compradorDeSesion ?? (async () => null),
           configuracion: crearConsultarConfiguracionPagos(depsCompras),
           comprar: crearComprarPlan(depsCompras),
           consultar: crearConsultarCompra(depsCompras),

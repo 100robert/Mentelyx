@@ -19,10 +19,18 @@ const NOMBRES: Record<string, string> = {
   EVALUACION_EQUIVALENTE: 'Evaluaciones de 15 preguntas',
   ILUSTRACION_ESTANDAR: 'Ilustraciones',
   ALMACENAMIENTO_BYTES: 'Almacenamiento',
+  DOCUMENTO_EQUIVALENTE: 'Documentos educativos',
+  ALMACENAMIENTO_DOCUMENTAL_BYTES: 'Almacenamiento documental',
+  ALMACENAMIENTO_VIDEO_BYTES: 'Almacenamiento de video',
+  TRANSFERENCIA_AUDIOVISUAL_BYTES: 'Transferencia audiovisual',
 };
-const PLANES: Record<string, string> = { EST_GRATUITO: 'Gratuito', EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium' };
+const PLANES: Record<string, string> = { EST_GRATUITO: 'Gratuito', EST_ESTANDAR: 'Estándar', EST_PLUS: 'Plus', EST_PREMIUM: 'Premium', DOC_INICIAL: 'Docente Inicial', DOC_LIVE: 'Docente Live' };
 const cantidad = (recurso: string, n: number) =>
-  recurso.endsWith('_BYTES') ? `${(n / 1e6).toLocaleString('es-PE', { maximumFractionDigits: 1 })} MB` : n.toLocaleString('es-PE');
+  !recurso.endsWith('_BYTES')
+    ? n.toLocaleString('es-PE')
+    : n >= 1e9
+      ? `${(n / 1e9).toLocaleString('es-PE', { maximumFractionDigits: 1 })} GB`
+      : `${(n / 1e6).toLocaleString('es-PE', { maximumFractionDigits: 1 })} MB`;
 const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-PE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
 
 /**
@@ -40,10 +48,12 @@ export default async function Configuracion({ searchParams }: { searchParams: Pr
     apiServidor<SesionVista[]>('/auth/sesiones'),
     apiServidor<PerfilAcademico | null>('/usuarios/me/perfil-academico'),
   ]);
-  const recursos = (derechos.datos?.recursos ?? []).filter((r) => NOMBRES[r.recurso]);
+  // Con un plan docente, lo que guardas se descuenta del almacenamiento documental (M5): el del Gratuito ya no se usa.
+  const planDocente = derechos.datos?.producto.startsWith('DOC_') ?? false;
+  const recursos = (derechos.datos?.recursos ?? []).filter((r) => NOMBRES[r.recurso] && !(planDocente && r.recurso === 'ALMACENAMIENTO_BYTES'));
   // La compra de planes solo se ofrece cuando M5 habilita los pagos (hoy, Culqi en modo de prueba).
   const pagos = await apiServidor<ConfiguracionPagos>('/pagos/configuracion');
-  const puedeMejorar = pagos.datos?.modo === 'test' && derechos.datos?.producto === 'EST_GRATUITO';
+  const puedeMejorar = pagos.datos?.modo === 'test' && derechos.datos?.producto === 'EST_GRATUITO' && cuenta.datos?.tipoCuenta !== 'SUPERADMIN';
 
   return (
     <div className="pagina pagina-modulo pagina-configuracion">

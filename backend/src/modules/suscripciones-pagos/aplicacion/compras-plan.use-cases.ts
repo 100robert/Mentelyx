@@ -1,4 +1,4 @@
-import { CrearCompraRequest, type Compra, type ConfiguracionPagos, type ModoPagos } from '@mentelyx/contratos';
+import { CrearCompraRequest, type Compra, type ConfiguracionPagos, type ModoPagos, type TipoCuenta } from '@mentelyx/contratos';
 import { ErrorAplicacion } from '../../../shared/errores';
 import type { Reloj } from '../../../shared/fechas';
 import {
@@ -9,6 +9,7 @@ import {
   NOMBRE_PLAN,
   precioEnCentimos,
   PRODUCTOS_COMPRABLES_V1,
+  puedeComprar,
 } from '../dominio/compra-plan';
 import type { ComprasPlanPort, FilaCompra, PasarelaPagosPort, ResultadoCargo } from '../dominio/pasarela-pagos.port';
 import { VERSION_COMERCIAL_VIGENTE } from '../dominio/recurso-plan';
@@ -66,9 +67,12 @@ async function aplicarCargoVerificado(d: DepsCompras, compra: FilaCompra, cargo:
  */
 export const crearComprarPlan =
   (d: DepsCompras) =>
-  async (cmd: { actorId: string; correo: string; claveIdempotencia: string; entrada: unknown }): Promise<Compra> => {
+  async (cmd: { actorId: string; correo: string; tipoCuenta: TipoCuenta; claveIdempotencia: string; entrada: unknown }): Promise<Compra> => {
     if (d.modo === 'deshabilitado' || !d.pasarela) throw new ErrorAplicacion('SERVICIO_NO_DISPONIBLE', 'Los pagos no están habilitados en este entorno.');
     const { producto, token } = CrearCompraRequest.parse(cmd.entrada);
+    if (!puedeComprar(cmd.tipoCuenta, producto)) {
+      throw new ErrorAplicacion('TIPO_CUENTA_NO_PERMITIDO', cmd.tipoCuenta === 'DOCENTE' ? 'Las cuentas docentes compran planes docentes.' : 'Este plan no corresponde a tu tipo de cuenta.', { producto });
+    }
     if (d.modo === 'test' && !token.startsWith('tkn_test_')) throw new ErrorAplicacion('ENTRADA_INVALIDA', 'En modo de prueba solo se aceptan tokens de prueba.');
     const precio = await d.compras.precioVigente(producto, VERSION_COMERCIAL_VIGENTE);
     if (!precio) throw new ErrorAplicacion('RECURSO_NO_ENCONTRADO', 'Ese plan no está disponible.');

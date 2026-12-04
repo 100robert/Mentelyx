@@ -158,7 +158,7 @@ export const planPurchases = m5Billing.table(
     uniqueIndex('pp_una_pendiente_uq').on(t.userId).where(sql`state = 'PENDIENTE'`),
     index('pp_usuario_creada_idx').on(t.userId, t.createdAt),
     foreignKey({ columns: [t.productCode, t.policyVersion], foreignColumns: [commercialPlanVersions.productCode, commercialPlanVersions.policyVersion] }),
-    check('pp_producto_ck', sql`${t.productCode} in ('EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM')`),
+    check('pp_producto_ck', sql`${t.productCode} in ('EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM', 'DOC_INICIAL')`),
     check('pp_estado_ck', sql`${t.state} in ('PENDIENTE', 'PAGADA', 'RECHAZADA', 'REQUIERE_AUTENTICACION', 'ERROR')`),
     check('pp_monto_ck', sql`${t.amountCents} > 0`),
     check('pp_moneda_ck', sql`${t.currency} = 'PEN'`),

@@ -1,0 +1,2 @@
+ALTER TABLE "m5_billing"."plan_purchases" DROP CONSTRAINT "pp_producto_ck";--> statement-breakpoint
+ALTER TABLE "m5_billing"."plan_purchases" ADD CONSTRAINT "pp_producto_ck" CHECK ("m5_billing"."plan_purchases"."product_code" in ('EST_ESTANDAR', 'EST_PLUS', 'EST_PREMIUM', 'DOC_INICIAL'));
