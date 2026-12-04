@@ -42,7 +42,16 @@ function cargarCulqi(): Promise<void> {
 
 type Estado = { tipo: 'inicial' } | { tipo: 'procesando'; producto: ProductoComprable } | { tipo: 'resultado'; compra: Compra } | { tipo: 'error'; mensaje: string };
 
-export function CompraPlan({ configuracion, correo, planActual }: { configuracion: ConfiguracionPagos; correo: string; planActual: string }) {
+/**
+ * Tarjetas oficiales de prueba de Culqi (solo entorno de integración; documentación de Culqi «Tarjetas de prueba»).
+ * Comprobadas el 03–04/12/2026: la primera aprueba el cargo; la segunda lo rechaza por fondos insuficientes.
+ */
+const TARJETAS_PRUEBA = [
+  { resultado: 'Pago aprobado', numero: '4111 1111 1111 1111', vence: '09/30', cvv: '123' },
+  { resultado: 'Pago rechazado (fondos insuficientes)', numero: '4000 0400 0000 0008', vence: '03/30', cvv: '295' },
+] as const;
+
+export function CompraPlan({ configuracion, correo, planActual, planElegido }: { configuracion: ConfiguracionPagos; correo: string; planActual: string; planElegido?: ProductoComprable }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'inicial' });
   const aviso = useRef<HTMLDivElement>(null);
   const tienePlanDePago = planActual !== 'EST_GRATUITO';
@@ -115,6 +124,33 @@ export function CompraPlan({ configuracion, correo, planActual }: { configuracio
           <strong>Modo de prueba.</strong> Los pagos se procesan en el entorno de pruebas de Culqi: no se cobra dinero real. Usa solo tarjetas de prueba.
         </span>
       </p>
+      {configuracion.modo === 'test' && (
+        <details className="compra-plan-prueba">
+          <summary>Tarjetas de prueba</summary>
+          <table className="tabla">
+            <caption className="visually-hidden">Tarjetas de prueba de Culqi</caption>
+            <thead>
+              <tr>
+                <th scope="col">Resultado</th>
+                <th scope="col">Número</th>
+                <th scope="col">Vence</th>
+                <th scope="col">CVV</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TARJETAS_PRUEBA.map((t) => (
+                <tr key={t.numero}>
+                  <th scope="row">{t.resultado}</th>
+                  <td className="num">{t.numero}</td>
+                  <td className="num">{t.vence}</td>
+                  <td className="num">{t.cvv}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="suave">Estas tarjetas solo funcionan en el entorno de pruebas de Culqi.</p>
+        </details>
+      )}
 
       {estado.tipo === 'resultado' && (
         <div ref={aviso} tabIndex={-1} className={`mensaje ${estado.compra.estado === 'PAGADA' ? 'mensaje-exito' : estado.compra.estado === 'PENDIENTE' ? 'mensaje-info' : 'mensaje-error'}`} role="status">
@@ -140,7 +176,7 @@ export function CompraPlan({ configuracion, correo, planActual }: { configuracio
       ) : (
         <ul className="compra-plan-lista">
           {configuracion.planes.map((p) => (
-            <li key={p.producto} className="compra-plan-opcion">
+            <li key={p.producto} className="compra-plan-opcion" data-elegido={p.producto === planElegido || undefined}>
               <div>
                 <h3>{NOMBRE[p.producto]}</h3>
                 <p>

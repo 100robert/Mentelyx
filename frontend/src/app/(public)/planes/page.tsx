@@ -5,6 +5,25 @@ import { NOTA_AUN_NO_DISPONIBLE, PLANES, RECURSOS_AUN_NO_DISPONIBLES, type Plan 
 const pendiente = (nombre: string) => RECURSOS_AUN_NO_DISPONIBLES.nombres.includes(nombre);
 const Marca = () => <span className="etiqueta etiqueta-pendiente">Aún no disponible</span>;
 
+/**
+ * Acción de cada plan. El Gratuito crea la cuenta; los de pago llevan a la compra (si no hay sesión, el middleware pide
+ * ingresar y vuelve con el plan elegido). Navegación completa (no <Link>): la página de compra tiene su propia CSP para
+ * Culqi, que solo se aplica al cargarla.
+ */
+function AccionPlan({ plan }: { plan: Plan }) {
+  if (plan.codigo === 'EST_GRATUITO')
+    return (
+      <a href="/auth/registro" className="boton boton-secundario plan-accion">
+        Empezar gratis
+      </a>
+    );
+  return (
+    <a href={`/configuracion/plan?plan=${plan.codigo}`} className="boton boton-primario plan-accion">
+      Elegir {plan.nombre}
+    </a>
+  );
+}
+
 export const metadata: Metadata = {
   title: 'Planes',
   description: 'Empieza gratis con Mentelyx y amplía tu capacidad de aprendizaje cuando lo necesites.',
@@ -46,6 +65,16 @@ function TablaPlanes({ id, titulo, planes }: { id: string; titulo: string; plane
                 ))}
               </tr>
             ))}
+            <tr className="plan-acciones">
+              <th scope="row">
+                <span className="visually-hidden">Elegir un plan</span>
+              </th>
+              {planes.map((p) => (
+                <td key={p.codigo} className="num">
+                  <AccionPlan plan={p} />
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
@@ -69,6 +98,7 @@ function TablaPlanes({ id, titulo, planes }: { id: string; titulo: string; plane
                 </div>
               ))}
             </dl>
+            <AccionPlan plan={p} />
           </li>
         ))}
       </ul>
@@ -94,7 +124,9 @@ export default function Planes() {
       <TablaPlanes id="planes-ESTUDIANTE" titulo="Planes de aprendizaje" planes={PLANES.filter((p) => p.publico === 'ESTUDIANTE')} />
       <p className="mensaje mensaje-info">
         <Icono nombre="info" />
-        <span>Toda cuenta nueva empieza con el plan Gratuito. {NOTA_AUN_NO_DISPONIBLE}</span>
+        <span>
+          Toda cuenta nueva empieza con el plan Gratuito. Los pagos están en el modo de prueba de Culqi: no se cobra dinero real. {NOTA_AUN_NO_DISPONIBLE}
+        </span>
       </p>
     </div>
   );

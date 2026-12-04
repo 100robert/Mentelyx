@@ -739,16 +739,11 @@ export function EspacioEstudio(props: {
           acciones={accionesPara(actividad, asistencia).filter((a) => a !== 'revisar' || lineas.length > 0 || actividad === 'resolucion')}
           fichas={fichas}
           opcionesMas={opcionesMas}
-          info={info}
+          // Debajo del campo no va texto informativo: ocupa espacio (sobre todo en el móvil). Las fuentes, las consultas que
+          // quedan y quién respondió están en el panel Conversación.
+          info=""
           estadoProceso={elegidas.length > 0 ? 'El Tutor está buscando en tus fuentes…' : 'El Tutor está preparando la respuesta…'}
-          ultima={
-            ultima ? (
-              <p className="pz-ultima">
-                <span className="etiqueta">{ultima.modo}</span>
-                <span className="etiqueta etiqueta-ruta">Respondió: {ultima.etiqueta}</span>
-              </p>
-            ) : null
-          }
+          ultima={null}
           maximo={MAX_PREGUNTA}
           hidratado={hidratado}
         />
@@ -793,6 +788,7 @@ export function EspacioEstudio(props: {
             ))}
           </ol>
         )}
+        {info && <p className="suave pz-nota-panel">{info}</p>}
         {ultima && (
           <p className="pz-ultima">
             <span className="etiqueta">{ultima.modo}</span>

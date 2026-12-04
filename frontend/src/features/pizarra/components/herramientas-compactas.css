@@ -1,0 +1,22 @@
+/*
+ * Pizarra compacta (03/12/2026, a pedido del propietario): menos espacio ocupado, sobre todo en el celular.
+ * Herramientas tras un botón «Herramientas»; acciones rápidas más pequeñas; sin línea informativa bajo el campo.
+ */
+.pz-boton-herramientas { display: inline-flex; align-items: center; gap: var(--space-xs); min-block-size: 2.5rem; padding: 0 var(--space-sm); border: 1px solid var(--pz-separador); border-radius: var(--radius-pill); background: var(--pz-panel); color: var(--pz-texto); font: inherit; font-size: var(--text-sm); font-weight: 500; box-shadow: var(--pz-sombra); cursor: pointer; }
+.pz-boton-herramientas:hover { border-color: var(--pz-texto); }
+.pz-boton-herramientas .icono { color: var(--pz-accion-texto); background: var(--pz-accion); border-radius: 50%; padding: 3px; inline-size: 1.5rem; block-size: 1.5rem; }
+.pz-plegar { color: var(--color-muted); }
+/* «Ocultar» no es una herramienta activa: sin el relleno de acento que recibe todo botón expandido de la barra. */
+.pz-herramienta.pz-plegar[aria-expanded="true"] { background: transparent; color: var(--color-muted); }
+.pz-herramienta.pz-plegar[aria-expanded="true"]:hover { background: var(--pz-fondo); color: var(--pz-texto); }
+/* Acciones rápidas más pequeñas. */
+.pz-rapida { min-block-size: 1.75rem; padding: 0 var(--space-xs); font-size: var(--text-xs); }
+@media (pointer: coarse) { .pz-rapida { min-block-size: 2.25rem; } }
+/* Sin texto informativo bajo el campo: solo queda el indicador mientras el Tutor responde. */
+.pz-consulta-pie:not([data-ocupado]) { display: none; }
+.pz-consulta-pie:has(.pz-proceso) { display: flex; }
+@media (max-width: 47.99rem) {
+  .pz-herramientas[data-plegada] { inset-block-end: var(--space-xs); inset-inline: var(--space-xs) auto; }
+  .pz-entrada { gap: var(--space-2xs); }
+  .pz-rapidas { gap: var(--space-3xs); }
+}

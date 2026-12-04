@@ -37,6 +37,10 @@ export function EntradaTutor(o: {
   const [mas, setMas] = useState(false);
   const menuMas = useRef<HTMLDivElement>(null);
   const botonMas = useRef<HTMLButtonElement>(null);
+  // En el móvil las acciones rápidas no ocupan una fila propia: se abren desde un botón junto al «+».
+  const [ayuda, setAyuda] = useState(false);
+  const menuAyuda = useRef<HTMLDivElement>(null);
+  const botonAyuda = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!mas) return;
@@ -48,6 +52,17 @@ export function EntradaTutor(o: {
     requestAnimationFrame(() => menuMas.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus());
     return () => document.removeEventListener('pointerdown', fuera);
   }, [mas]);
+
+  useEffect(() => {
+    if (!ayuda) return;
+    const fuera = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!menuAyuda.current?.contains(t) && !botonAyuda.current?.contains(t)) setAyuda(false);
+    };
+    document.addEventListener('pointerdown', fuera);
+    requestAnimationFrame(() => menuAyuda.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus());
+    return () => document.removeEventListener('pointerdown', fuera);
+  }, [ayuda]);
 
   const navegarMenu = (e: React.KeyboardEvent<HTMLElement>, menu: RefObject<HTMLDivElement | null>, cerrar: () => void, boton: RefObject<HTMLButtonElement | null>) => {
     if (e.key === 'Escape') {
@@ -154,6 +169,41 @@ export function EntradaTutor(o: {
               </div>
             )}
           </div>
+          {o.acciones.length > 0 && (
+            <div className="pz-ayuda">
+              <button
+                ref={botonAyuda}
+                type="button"
+                className="pz-boton-mas"
+                aria-expanded={ayuda}
+                aria-controls={`${id}-ayuda`}
+                aria-haspopup="menu"
+                disabled={ocupado || !o.hidratado}
+                title="Ayuda del Tutor: pista, siguiente paso, otro ejemplo…"
+                onClick={() => setAyuda((v) => !v)}
+              >
+                <Icono nombre="idea" />
+                <span className="visually-hidden">Ayuda del Tutor</span>
+              </button>
+              {ayuda && (
+                <div ref={menuAyuda} id={`${id}-ayuda`} className="pz-menu pz-menu-ayuda" role="menu" aria-label="Ayuda del Tutor" onKeyDown={(e) => navegarMenu(e, menuAyuda, () => setAyuda(false), botonAyuda)}>
+                  {o.acciones.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAyuda(false);
+                        o.alEnviar(a);
+                      }}
+                    >
+                      <span className="pz-menu-nombre">{ACCIONES[a].texto}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <label htmlFor={`${id}-pregunta`} className="visually-hidden">
             Tu pregunta al Tutor
           </label>
@@ -170,7 +220,7 @@ export function EntradaTutor(o: {
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder={MODOS[o.modo].api === 'PISTA' ? 'Escribe tu duda o pide ayuda con lo que estás resolviendo' : 'Pregunta al Tutor lo que quieras entender'}
+            placeholder={MODOS[o.modo].api === 'PISTA' ? 'Escribe tu duda…' : 'Pregunta al Tutor…'}
             aria-describedby={`${id}-info`}
           />
           {ocupado ? (
@@ -185,7 +235,7 @@ export function EntradaTutor(o: {
             </button>
           )}
         </div>
-        <div className="pz-consulta-pie">
+        <div className="pz-consulta-pie" data-ocupado={ocupado || undefined}>
           <p id={`${id}-info`} className="pz-info">
             {ocupado ? (
               <span className="pz-proceso" role="status">

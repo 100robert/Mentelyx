@@ -10,7 +10,8 @@ export function middleware(req: NextRequest) {
   if (tieneSesion) return NextResponse.next();
   const url = req.nextUrl.clone();
   url.pathname = '/auth/ingresar';
-  url.search = `?siguiente=${encodeURIComponent(req.nextUrl.pathname)}`;
+  // Conserva la consulta (p. ej. `/configuracion/plan?plan=EST_PLUS`); `validarSiguiente` la filtra al volver.
+  url.search = `?siguiente=${encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search)}`;
   return NextResponse.redirect(url);
 }
 

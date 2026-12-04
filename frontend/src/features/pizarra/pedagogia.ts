@@ -69,7 +69,7 @@ export function tipoActividad(enFoco: readonly Bloque[], hayExpresiones: boolean
 
 /** Acciones rápidas que tienen sentido en la actividad: «Siguiente paso» o «Dame una pista» no aparecen en una lectura de historia. */
 export function accionesPara(actividad: Actividad, asistencia: Asistencia = 'completa'): AccionRapida[] {
-  const lista: AccionRapida[] = actividad === 'resolucion' ? ['pista', 'empezar', 'siguiente', 'revisar', 'otra-manera', 'ejemplo'] : ['otra-manera', 'ejemplo', 'desde-cero', 'revisar'];
+  const lista: AccionRapida[] = actividad === 'resolucion' ? ['pista', 'empezar', 'siguiente', 'revisar', 'otra-manera', 'ejemplo'] : ['otra-manera', 'ejemplo', 'revisar'];
   return asistencia === 'sin-solucion' ? lista.filter((a) => a !== 'ejemplo') : lista;
 }
 export function modosPara(actividad: Actividad, asistencia: Asistencia = 'completa'): ModoPedagogico[] {

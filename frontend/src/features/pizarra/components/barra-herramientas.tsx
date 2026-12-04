@@ -59,6 +59,11 @@ export function BarraHerramientas({
   const id = useId();
   const barra = useRef<HTMLDivElement>(null);
   const [insertar, setInsertar] = useState(false);
+  // Las herramientas aparecen cuando se necesitan: en el móvil empiezan plegadas tras el botón «Herramientas».
+  const [abierta, setAbierta] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 47.99rem)').matches) setAbierta(false);
+  }, []);
   const menu = useRef<HTMLDivElement>(null);
   const botonInsertar = useRef<HTMLButtonElement>(null);
   const hay = p.seleccion.elementos.length + p.seleccion.bloques.length;
@@ -133,9 +138,26 @@ export function BarraHerramientas({
   const paleta: readonly Color[] = p.herramienta === 'resaltador' ? RESALTADORES : TINTAS;
   const grosores = GROSORES[p.herramienta === 'lapiz' || p.herramienta === 'plumon' || p.herramienta === 'resaltador' ? p.herramienta : p.herramienta === 'texto' ? 'texto' : 'forma']!;
 
+  const activa = HERRAMIENTAS.find((x) => x.id === p.herramienta)!;
+  if (!abierta)
+    return (
+      <div className="pz-herramientas" data-plegada="">
+        <button type="button" className="pz-boton-herramientas" aria-expanded={false} onClick={() => setAbierta(true)} title={`Mostrar las herramientas (ahora: ${activa.nombre})`}>
+          <Icono nombre={activa.icono} />
+          <span className="pz-boton-herramientas-texto">Herramientas</span>
+        </button>
+      </div>
+    );
+
   return (
     <div className="pz-herramientas">
       <div ref={barra} className="pz-barra" role="toolbar" aria-label="Herramientas de la pizarra" aria-orientation="vertical" onKeyDown={recorrer}>
+        <div className="pz-grupo" role="group" aria-label="Plegar">
+          <button type="button" className="pz-herramienta pz-plegar" aria-expanded={true} title="Ocultar las herramientas" onClick={() => (setAbierta(false), setInsertar(false))}>
+            <Icono nombre="cerrar" />
+            <span className="visually-hidden">Ocultar las herramientas</span>
+          </button>
+        </div>
         {GRUPOS.map((g, k) => (
           <div key={k} className="pz-grupo" role="group" aria-label={['Navegar', 'Escribir a mano', 'Texto y formas'][k]}>
             {g.map((hid) => {

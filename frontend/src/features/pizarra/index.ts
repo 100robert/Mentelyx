@@ -4,6 +4,7 @@
  * pedagógicos y paneles bajo demanda. API pública.
  */
 import './components/pizarra.css';
+import './components/herramientas-compactas.css';
 export { SuperficiePizarra } from './components/superficie';
 export { BarraHerramientas, ControlesZoom, INSERCIONES, type Insercion } from './components/barra-herramientas';
 export { EntradaTutor, type Ficha, type OpcionMas, type ErrorEntrada } from './components/entrada-tutor';

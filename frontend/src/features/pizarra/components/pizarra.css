@@ -339,6 +339,9 @@
 .pz-boton-mas:hover { background: var(--pz-fondo); }
 .pz-boton-mas[aria-expanded="true"] { background: var(--pz-fondo); border-color: var(--pz-texto); }
 .pz-enviar { flex: none; }
+/* Botón de ayuda rápida: solo en el móvil, donde sustituye a la fila de acciones (ver «tableta y móvil»). */
+.pz-ayuda { position: relative; flex: none; display: none; }
+.pz-menu-ayuda { position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 0; min-inline-size: 13rem; }
 .pz-fichas { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: 0; padding: 0 var(--space-2xs); list-style: none; }
 .pz-ficha { display: inline-flex; align-items: center; gap: var(--space-2xs); max-inline-size: 20rem; padding: 2px 2px 2px var(--space-xs); border: 1px solid var(--pz-separador); border-radius: var(--radius-control); background: var(--pz-fondo); color: var(--pz-texto); font-size: var(--text-xs); }
 .pz-ficha-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -420,6 +423,13 @@
   .pz-aviso { inset-block-start: 3.5rem; max-inline-size: calc(100% - 1rem); }
   .pz-recorrido { inset-inline: var(--space-xs); inline-size: auto; inset-block-start: 3.5rem; }
   .pz-entrada { padding: var(--space-2xs) var(--space-xs) var(--space-xs); }
+  /* Entrada compacta: las acciones rápidas pasan al botón de ayuda y el pie (consultas restantes, último proveedor) solo
+     se ve mientras el Tutor trabaja; fuera de eso queda para lectores de pantalla, porque describe el campo. */
+  .pz-rapidas { display: none; }
+  .pz-ayuda { display: block; }
+  .pz-consulta { padding: var(--space-2xs); border-radius: 14px; }
+  .pz-consulta-fila { gap: var(--space-2xs); }
+  .pz-consulta-pie:not([data-ocupado]) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pz-enviar-texto { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .pz-cajon { inset: auto 0 0 0; inline-size: auto; max-block-size: 82%; border-inline-start: 0; border-block-start: 1px solid var(--pz-separador); border-radius: 16px 16px 0 0; }
   .pz-velo { background: var(--color-backdrop); }
