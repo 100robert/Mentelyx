@@ -1,0 +1,135 @@
+{
+  "fecha": "2026-12-05",
+  "entorno": "Demostración local (scripts/actualizar-local.sh): web OpenNext en wrangler dev, http://localhost:8788; Chrome sin interfaz; cuenta ficticia demo.ana@ejemplo.test",
+  "script": "scripts/editor-cientifico-e2e.mjs",
+  "nota": "El envío al Tutor se interceptó en la página (sin llamada al modelo). Tiempos medidos en local y sin interfaz: no son mediciones de producción.",
+  "resultados": [
+    {
+      "caso": "Sesión con la cuenta ficticia demo.ana",
+      "ok": true,
+      "detalle": "HTTP 200"
+    },
+    {
+      "caso": "Botón Σ junto al «+» en la entrada del Tutor",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "caso": "El editor abre con el foco en la casilla",
+      "ok": true,
+      "detalle": "1190 ms hasta dibujar (headless, local)"
+    },
+    {
+      "caso": "Integral triple con límites escrita sin LaTeX",
+      "ok": true,
+      "detalle": "integral triple de 0 a 1, de 0 a 2, de 0 a 3, de xyz, respecto de z, luego y, luego x"
+    },
+    {
+      "caso": "Insertar devuelve el foco al campo, tras la marca",
+      "ok": true,
+      "detalle": "{\"valor\":\"Calcula ① \",\"sel\":[10,10]}"
+    },
+    {
+      "caso": "Matriz redimensionada a 3 × 3 y celdas editadas",
+      "ok": true,
+      "detalle": "determinante de 3 por 3; fila 1: 1, 2, 3; fila 2: 0, 1, 4; fila 3: 5, 6, 0; fin de determinante"
+    },
+    {
+      "caso": "Texto con dos expresiones en un mensaje",
+      "ok": true,
+      "detalle": "2 fichas"
+    },
+    {
+      "caso": "Límite de la integral editado después de insertarla",
+      "ok": true,
+      "detalle": "integral triple de 0 a 1, de 0 a 2, de 0 a 4, de xyz, respecto de z, luego y, luego x"
+    },
+    {
+      "caso": "Se envía el texto con cada expresión como \\(LaTeX\\)",
+      "ok": true,
+      "detalle": "Calcula \\(\\int_{0}^{1}\\int_{0}^{2}\\int_{0}^{4}{xyz}\\,\\mathrm{d}{z}\\,\\mathrm{d}{y}\\,\\mathrm{d}{x}\\) y el determinante de \\(\\begin{vmatrix}1 & 2 & 3 \\\\ 0 & 1 & 4 \\\\ 5 & 6 & 0\\end{vmatrix}\\) por favor."
+    },
+    {
+      "caso": "Reintentar envía el mismo texto compuesto",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "caso": "Expresión no válida: mensaje claro y no se inserta",
+      "ok": true,
+      "detalle": "No pudimos dibujar esta fórmula; se muestra tal como llegó."
+    },
+    {
+      "caso": "La cabecera del panel queda a la vista con la entrada alta",
+      "ok": true,
+      "detalle": "{\"visible\":true,\"arriba\":73,\"alto\":570}"
+    },
+    {
+      "caso": "Esc cierra el panel desde cualquier control",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "caso": "Panel con los colores del modo oscuro (luminancia 0–255)",
+      "ok": true,
+      "detalle": "{\"fondo\":29,\"texto\":255}"
+    },
+    {
+      "caso": "Pie del panel en una línea (tableta)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "caso": "Editor en tableta (820×1180, táctil): inserta una plantilla",
+      "ok": true,
+      "detalle": "{\"arriba\":612,\"abajo\":1050,\"alto\":1180,\"ancho\":672}"
+    },
+    {
+      "caso": "Pie del panel en una línea (movil)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "caso": "Editor en movil (390×844, táctil): inserta una plantilla",
+      "ok": true,
+      "detalle": "{\"arriba\":406,\"abajo\":844,\"alto\":844,\"ancho\":390}"
+    }
+  ],
+  "erroresDeConsola": 0,
+  "capturas": [
+    "01-entrada-escritorio.png",
+    "02-editor-abierto.png",
+    "03-busqueda.png",
+    "04-integral-triple.png",
+    "05-matriz.png",
+    "06-mensaje-compuesto.png",
+    "07-editar-limite.png",
+    "08-error-con-reintento.png",
+    "09-error-latex.png",
+    "10-editor-oscuro.png",
+    "11-editor-movil.png",
+    "11-editor-tableta.png",
+    "12-entrada-movil.png",
+    "12-entrada-tableta.png"
+  ],
+  "paquetes": {
+    "nota": "Tamaños de la compilación OpenNext local (.next/static/chunks). Entre compilaciones los límites de los fragmentos pueden moverse: la diferencia no es solo del editor.",
+    "antesDeLaCargaDiferida": {
+      "pantallaDeEstudio": {
+        "bytes": 185175,
+        "gzip": 58271
+      }
+    },
+    "conCargaDiferida": {
+      "pantallaDeEstudio": {
+        "bytes": 122389,
+        "gzip": 38270
+      },
+      "panelYTecladoAlAbrir": {
+        "bytes": 27836,
+        "gzip": 9709
+      }
+    }
+  },
+  "reverificacion": "Repetida el 05/12/2026 sobre la compilación que añade el nivel del perfil académico y la disciplina por las migas: 18/18 y 0 errores de consola. El tiempo de apertura varía con la carga del equipo (1 086–1 190 ms con carga normal; 5 792 ms en una corrida con la CPU del equipo al 94 %). La espera del reintento pasó de 600 ms fijos a un sondeo de hasta 5 s, porque en la primera corrida tras compilar el reenvío tardó más."
+}

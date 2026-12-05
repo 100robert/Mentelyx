@@ -16,9 +16,11 @@ const quimica = () => (cargaQuimica ??= katex().then(() => import('katex/contrib
  * `maxExpand: 1000`, `maxSize: 10` y errores explícitos. `katex.render` construye nodos del DOM, no HTML en texto, y el
  * contenido nunca se inserta como HTML. Si el LaTeX no es válido se muestra su texto y el aviso, sin romper el bloque.
  */
-export function FormulaSegura({ latex, bloque = false, quimica: conQuimica = false, lectura }: { latex: string; bloque?: boolean; quimica?: boolean; lectura?: string | undefined }) {
+export function FormulaSegura({ latex, bloque = false, quimica: pedida = false, lectura }: { latex: string; bloque?: boolean; quimica?: boolean; lectura?: string | undefined }) {
   const nodo = useRef<HTMLSpanElement>(null);
   const [error, setError] = useState(false);
+  // Una fórmula con \ce (por ejemplo, escrita con el editor científico en un mensaje) carga mhchem aunque no se pida.
+  const conQuimica = pedida || /\\ce\b/.test(latex);
   useEffect(() => {
     let vivo = true;
     // React no gestiona el contenido de este nodo: lo escribe KaTeX (o el texto del LaTeX mientras carga o si falla).

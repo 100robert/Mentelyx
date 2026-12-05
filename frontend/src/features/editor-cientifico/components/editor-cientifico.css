@@ -1,0 +1,110 @@
+/*
+ * Editor científico (diseño de interfaces, 16). Compacto y con los tokens de la marca; dentro de la pizarra toma sus
+ * colores (--pz-*). El verde solo marca la casilla activa, la categoría elegida y la acción principal: las expresiones no
+ * llevan bordes verdes.
+ */
+.ec-editor {
+  --ec-panel: var(--pz-panel, var(--color-paper));
+  --ec-fondo: var(--pz-fondo, var(--color-paper-2));
+  --ec-texto: var(--pz-texto, var(--color-ink));
+  --ec-borde: var(--pz-separador, var(--color-rule));
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: 1px solid var(--ec-borde);
+  border-radius: 14px;
+  background: var(--ec-panel);
+  color: var(--ec-texto);
+  box-shadow: var(--shadow-floating);
+  max-block-size: min(74vh, 40rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ec-cargando { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.ec-cabecera { display: flex; align-items: center; gap: var(--space-xs); }
+.ec-titulo { flex: 1; margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.ec-modos { display: inline-flex; padding: 2px; border: 1px solid var(--ec-borde); border-radius: var(--radius-pill); }
+.ec-modos button { padding: 2px var(--space-sm); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.ec-modos button[aria-pressed="true"] { background: var(--ec-texto); color: var(--ec-panel); }
+.ec-cerrar { display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.ec-cerrar:hover { background: var(--ec-fondo); }
+
+.ec-vista { display: grid; place-items: center; min-block-size: 3.5rem; padding: var(--space-xs) var(--space-sm); border-radius: 10px; background: var(--ec-fondo); overflow-x: auto; font-size: 1.15rem; }
+.ec-vista .katex-display { margin: 0; }
+.ec-vista [data-ranura] [data-ranura] { border-radius: 3px; cursor: pointer; }
+.ec-vista [data-ranura] [data-ranura]:hover:not(:has([data-ranura]:hover)) { background: color-mix(in oklab, var(--ec-texto) 8%, transparent); }
+.ec-vista [data-activa] { border-radius: 3px; background: var(--color-accent-wash); box-shadow: 0 0 0 1.5px var(--color-accent-edge); }
+.ec-vista-latex { place-items: center; }
+
+.ec-casilla { display: grid; gap: 2px; }
+.ec-etiqueta { color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; }
+.ec-campo, .ec-latex-campo { inline-size: 100%; padding: var(--space-2xs) var(--space-sm); border: 1px solid var(--ec-borde); border-radius: 10px; background: var(--ec-panel); color: inherit; font: inherit; }
+.ec-campo { min-block-size: 2.5rem; font-size: var(--text-md); }
+.ec-latex { display: grid; gap: var(--space-2xs); }
+.ec-latex-campo { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--text-sm); resize: vertical; }
+.ec-campo:focus-visible, .ec-latex-campo:focus-visible, .ec-buscar:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+.ec-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); font-size: var(--text-xs); }
+.ec-contador, .ec-eleccion { display: inline-flex; align-items: center; gap: 4px; }
+.ec-contador button { inline-size: 1.75rem; block-size: 1.75rem; border: 1px solid var(--ec-borde); border-radius: 6px; background: var(--ec-panel); color: inherit; font: inherit; cursor: pointer; }
+.ec-contador button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ec-eleccion select { padding: 2px var(--space-xs); border: 1px solid var(--ec-borde); border-radius: 6px; background: var(--ec-panel); color: inherit; font: inherit; font-size: var(--text-xs); }
+.ec-quitar, .ec-favorito { border: 0; background: none; color: var(--color-muted); font: inherit; font-size: var(--text-xs); text-decoration: underline; cursor: pointer; }
+.ec-quitar { margin-inline-start: auto; }
+.ec-ayuda { margin: 0; color: var(--color-muted); font-size: var(--text-xs); }
+
+.ec-teclado { display: grid; gap: var(--space-2xs); padding-block-start: var(--space-xs); border-block-start: 1px solid var(--ec-borde); }
+.ec-teclado-cabecera { display: grid; gap: var(--space-2xs); }
+.ec-buscar { inline-size: 100%; padding: 4px var(--space-sm); border: 1px solid var(--ec-borde); border-radius: 8px; background: var(--ec-fondo); color: inherit; font: inherit; font-size: var(--text-sm); }
+.ec-categorias { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.ec-categoria { flex: none; padding: 3px var(--space-sm); border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font: inherit; font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
+.ec-categoria[aria-selected="true"] { border-color: var(--color-accent-edge); background: var(--color-accent-wash); color: var(--ec-texto); font-weight: 600; }
+.ec-teclas { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr)); gap: 4px; max-block-size: 9.25rem; overflow-y: auto; }
+.ec-tecla { display: grid; place-items: center; min-block-size: 2.5rem; padding: 2px; border: 1px solid var(--ec-borde); border-radius: 8px; background: var(--ec-panel); color: inherit; font: inherit; cursor: pointer; overflow: hidden; }
+.ec-tecla-plantilla { grid-column: span 2; }
+.ec-tecla:hover:not(:disabled) { border-color: var(--ec-texto); background: var(--ec-fondo); }
+.ec-tecla:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.ec-tecla:disabled { opacity: 0.4; cursor: not-allowed; }
+.ec-tecla-simbolo { font-size: 1.05rem; line-height: 1; }
+.ec-tecla .formula { font-size: 0.78rem; pointer-events: none; }
+.ec-vacio { grid-column: 1 / -1; margin: 0; color: var(--color-muted); font-size: var(--text-xs); }
+.ec-ultima { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin: 0; font-size: var(--text-xs); }
+
+.ec-mensaje { margin: 0; font-size: var(--text-xs); }
+.ec-error { color: var(--color-error); font-weight: 600; }
+.ec-pie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.ec-pie-espacio { flex: 1; }
+.ec-atajos { position: relative; font-size: var(--text-xs); }
+.ec-atajos summary { color: var(--color-muted); cursor: pointer; }
+.ec-atajos dl { position: absolute; inset-block-end: calc(100% + 4px); inset-inline-start: 0; z-index: 2; display: grid; gap: 4px; inline-size: min(22rem, 80vw); margin: 0; padding: var(--space-sm); border: 1px solid var(--ec-borde); border-radius: 10px; background: var(--ec-panel); box-shadow: var(--shadow-floating); }
+.ec-atajos dl div { display: grid; grid-template-columns: 9.5rem 1fr; gap: var(--space-xs); }
+.ec-atajos dd { margin: 0; }
+.ec-atajos kbd { font-family: inherit; font-weight: 600; }
+
+@media (pointer: coarse) {
+  .ec-tecla { min-block-size: 2.75rem; }
+  .ec-contador button { inline-size: 2.75rem; block-size: 2.75rem; }
+  .ec-teclas { grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); }
+  /* Los atajos son de teclado físico: en una pantalla táctil sobran y empujaban «Insertar» a otra línea. */
+  .ec-atajos { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ec-editor * { transition: none !important; } }
+
+/*
+ * En la entrada del Tutor: sobre el campo en escritorio y tableta, con el alto limitado al espacio libre que mide la
+ * entrada (--ec-alto-max); panel inferior en el móvil y en pantallas bajas (un teléfono apaisado).
+ */
+.pz-entrada { position: relative; }
+.pz-entrada > .pz-editor { position: absolute; inset-inline: var(--space-md); inset-block-end: calc(100% + 4px); z-index: 30; inline-size: auto; max-inline-size: 42rem; margin-inline: auto; }
+.pz-entrada > .pz-editor .ec-editor { max-block-size: min(40rem, var(--ec-alto-max, 74vh)); }
+@media (max-width: 47.99rem), (max-height: 34rem) {
+  .pz-entrada > .pz-editor { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60; max-inline-size: none; }
+  .pz-entrada > .pz-editor .ec-editor { border-radius: 16px 16px 0 0; max-block-size: 80dvh; }
+}
+
+/* Expresiones del mensaje: una ficha por marca (①, ②…) con la fórmula dibujada; pulsarla la edita. Sin borde verde. */
+.pz-ficha-expresion { max-inline-size: min(24rem, 100%); padding-inline-start: 2px; }
+.pz-expresion { display: inline-flex; align-items: center; gap: 6px; min-inline-size: 0; max-inline-size: 100%; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); cursor: pointer; overflow: hidden; }
+.pz-expresion:hover, .pz-expresion[aria-pressed="true"] { background: var(--color-paper-3); }
+.pz-expresion .formula { overflow: hidden; white-space: nowrap; }
+.pz-expresion-marca { flex: none; color: var(--color-muted); font-size: var(--text-xs); }

@@ -72,6 +72,7 @@ const TRAZOS = {
   fondo: 'M3.5 3.5h13v13h-13zM3.5 8h13M3.5 12.5h13M8 3.5v13M12.5 3.5v13',
   seleccionar: 'M4 4h3M9.5 4h3M15 4h1v1M16 7.5v3M16 13v3h-1M12.5 16h-3M7 16H4v-3M4 10.5v-3M9 9l6 2.5-2.5 1L11.5 15z',
   abajo: 'M4.5 8l5.5 5.5L15.5 8',
+  sigma: 'M14.5 5V3.5h-9l5 6.5-5 6.5h9V15',
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

@@ -1,0 +1,106 @@
+{
+  "fecha": "2026-12-05",
+  "entorno": "Demostración local (scripts/actualizar-local.sh): web OpenNext en wrangler dev, http://localhost:8788; Chrome sin interfaz; un contexto de navegador aislado por cuenta",
+  "script": "scripts/editor-cientifico-cuentas-e2e.mjs",
+  "nota": "Cuentas sintéticas nuevas (@ejemplo.test, contraseña aleatoria que no se guarda ni se imprime); la superadministración se aprovisionó solo en la base local con backend/scripts/aprovisionar-superadmin.mjs. El envío al Tutor se interceptó en la página (sin llamada al modelo), así que el error «El Tutor no pudo responder» de las capturas es el simulado. Los derechos del Tutor son los de la base local, no los de producción.",
+  "criterio": "ok = tipo de cuenta correcto, categoría inicial esperada (estudiante preuniversitario: Álgebra por el nivel; docente sin perfil académico: Básico; superadministración universitaria: Cálculo por el nivel), mensaje enviado igual a «Simplifica (\frac{1}{x+1})» y «Cálculo» en el tema del examen y en la experiencia (por la disciplina)",
+  "resultados": [
+    {
+      "cuenta": "estudiante",
+      "registro": 201,
+      "tipoCuenta": "ESTUDIANTE",
+      "derechosTutor": [
+        "CONSULTA_GENERAL: 60/60",
+        "CONSULTA_TECNICA: 15/15"
+      ],
+      "inicioEntorno": "/inicio",
+      "menu": [
+        "Nuevo estudio → /inicio?empezar=1",
+        "Inicio → /inicio",
+        "Mis cursos → /espacios",
+        "Fuentes → /fuentes",
+        "Exámenes → /examenes",
+        "Plan → /configuracion/plan",
+        "Configuración → /configuracion"
+      ],
+      "nuevoEstudio": "/inicio?empezar=1",
+      "crearTema": 201,
+      "botonSigma": true,
+      "categoriaInicial": "Álgebra",
+      "mensajeEnviado": "Simplifica \\(\\frac{1}{x+1}\\)",
+      "otrasPantallas": {
+        "examen": "Cálculo",
+        "experiencia": "Cálculo"
+      },
+      "ok": true
+    },
+    {
+      "cuenta": "docente",
+      "registro": 201,
+      "tipoCuenta": "DOCENTE",
+      "derechosTutor": [
+        "CONSULTA_GENERAL: 60/60",
+        "CONSULTA_TECNICA: 15/15"
+      ],
+      "inicioEntorno": "/docencia",
+      "menu": [
+        "Inicio → /docencia",
+        "Perfil profesional → /docencia/perfil",
+        "Verificación → /habilitacion",
+        "Fuentes → /fuentes",
+        "Nuevo estudio → /inicio?empezar=1",
+        "Plan → /configuracion/plan",
+        "Configuración → /configuracion"
+      ],
+      "nuevoEstudio": "/inicio?empezar=1",
+      "crearTema": 201,
+      "botonSigma": true,
+      "categoriaInicial": "Básico",
+      "mensajeEnviado": "Simplifica \\(\\frac{1}{x+1}\\)",
+      "otrasPantallas": {
+        "examen": "Cálculo",
+        "experiencia": "Cálculo"
+      },
+      "ok": true
+    },
+    {
+      "cuenta": "superadmin",
+      "registro": 201,
+      "ingreso": 200,
+      "tipoCuenta": "SUPERADMIN",
+      "derechosTutor": [
+        "CONSULTA_GENERAL: 60/60",
+        "CONSULTA_TECNICA: 15/15"
+      ],
+      "inicioEntorno": "/administracion",
+      "menu": [
+        "Verificaciones → /administracion",
+        "Configuración → /configuracion"
+      ],
+      "crearTema": 201,
+      "botonSigma": true,
+      "categoriaInicial": "Cálculo",
+      "mensajeEnviado": "Simplifica \\(\\frac{1}{x+1}\\)",
+      "otrasPantallas": {
+        "examen": "Cálculo",
+        "experiencia": "Cálculo"
+      },
+      "ok": true
+    }
+  ],
+  "erroresDeConsola": 0,
+  "capturas": [
+    "cuenta-estudiante-editor.png",
+    "cuenta-docente-editor.png",
+    "cuenta-superadmin-editor.png",
+    "cuenta-estudiante-enviado.png",
+    "cuenta-docente-enviado.png",
+    "cuenta-superadmin-enviado.png",
+    "cuenta-estudiante-examen.png",
+    "cuenta-docente-examen.png",
+    "cuenta-superadmin-examen.png",
+    "cuenta-estudiante-experiencia.png",
+    "cuenta-docente-experiencia.png",
+    "cuenta-superadmin-experiencia.png"
+  ]
+}

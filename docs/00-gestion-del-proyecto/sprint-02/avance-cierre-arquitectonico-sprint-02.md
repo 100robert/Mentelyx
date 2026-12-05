@@ -2215,3 +2215,95 @@ Evidencia: [`evidencias/integraciones/fase-b-2026-12-04.json`](../../05-evaluaci
 - **Plan docente gratuito.** No se define sin contrastarlo con los requisitos comerciales.
 - **Docente Live** sigue deshabilitado hasta M4 en vivo y la medición audiovisual.
 - **CSP.** No se debilita por los reportes beacon.
+
+## 47. Editor científico en el asistente: entrega 1 del refinamiento científico (05/12/2026, Claude Code; sin commit ni despliegue)
+
+Primera entrega de la especificación «Refinamiento del editor científico, experiencia pedagógica y personalización» (secciones 22–45). Detalle de diseño en el diseño de interfaces, sección 16; contratos pendientes en la API, 12.15.
+
+**Alcance (sección 22).**
+- Se comprobó ADR-093 con ADR-099.
+- El editor amplía el asistente existente: no crea otro chat ni otra pizarra.
+- No habilita Comunidad, Studio ni Aulas Live.
+- Las entregas 2–6 siguen pendientes.
+
+**Cambios:**
+- **Nueva funcionalidad `frontend/src/features/editor-cientifico/`:**
+  - `modelo.ts`: árbol de casillas y plantillas, edición, navegación, validación y límites;
+  - `latex.ts`: ida y vuelta con LaTeX, saneado, forma lineal y texto plano;
+  - `lectura.ts`: lectura en español;
+  - `teclado.ts`: catálogo, búsqueda, categoría por contexto, recientes y favoritos;
+  - `disciplina.ts`: categorías y disciplina sugerida (módulo pequeño que la pantalla carga sin el catálogo);
+  - `mensaje.ts`: marcas ①–⑩ y envío como `\(…\)`;
+  - los componentes `EditorCientifico`, `TecladoCientifico` y `VistaEditable`, la hoja `editor-cientifico.css` y la API pública `index.ts`;
+  - las pruebas `tests/editor.unit.test.ts` (67).
+- **`pizarra/components/entrada-tutor.tsx`:**
+  - botón Σ junto al «+»;
+  - fichas de expresiones (editar o quitar);
+  - panel sobre el campo, con el alto limitado al espacio libre, o panel inferior en el móvil;
+  - envío y reintento con el texto compuesto;
+  - aviso si con las fórmulas el mensaje pasa de 4 000 caracteres.
+- **`estudio/components/espacio-estudio.tsx`:**
+  - `enviar(accion, compuesto)`;
+  - el contexto del teclado: la disciplina sale del título del tema, del bloque en foco y de las migas; el nivel, del perfil académico (`GET /usuarios/me/perfil-academico`), que una cuenta sin perfil (docente o administración) no tiene.
+- **`bloques/components/formula-segura.tsx`:** carga mhchem sola si la fórmula contiene `\ce` (también en la conversación).
+- **`components/ui/iconos.tsx`:** ícono `sigma`.
+- **Verificación reproducible:**
+  - `scripts/editor-cientifico-e2e.mjs` (pide `DEMO_CONTRASENA`);
+  - `scripts/editor-cientifico-cuentas-e2e.mjs` (por tipo de cuenta; solo contra la demostración local).
+- **Documentación:** diseño de interfaces, 16; API, 12.15; evidencia `evidencias/integraciones/editor-cientifico-2026-12-05.json`.
+
+**Decisión de arquitectura:**
+- KaTeX ya presente (0.19.1, MIT) y un modelo propio de casillas con campos nativos.
+- Sin `contenteditable` y sin dependencias nuevas.
+- Sin servicio Python o SymPy.
+- **MathLive sigue abierto.** El propietario aceptó la entrega 1 provisionalmente (la interfaz la revisará en persona) y no da por cerrado su descarte. La comparación está en el diseño de interfaces, 16.6. Se propone una prueba acotada con carga diferida después de la entrega 2; no se instala nada antes.
+- **Sin dependencias sin publicar.** `deLatex` quita los delimitadores externos con una función local. Antes usaba `limpiarLatex` de `packages/contratos/src/educacion/latex.ts`, un archivo de otra sesión que todavía no tiene commit.
+
+**Verificaciones:**
+- `tsc` del frontend correcto y ESLint con 0 problemas en lo cambiado.
+- Unitarias y de arquitectura: 34 archivos, 384/384.
+- La compilación OpenNext de la demostración local termina sin errores. Se hizo con `scripts/actualizar-local.sh`, un script local de otra sesión que todavía no tiene commit.
+- **En el navegador:** `scripts/editor-cientifico-e2e.mjs` recorre la demostración local en Chrome sin interfaz con la cuenta ficticia demo.ana. El envío al Tutor se intercepta en la página, sin llamar al modelo.
+  - Resultado: 18/18 comprobaciones y 0 errores de consola. Evidencia: `docs/05-evaluacion-arquitectonica/evidencias/integraciones/editor-cientifico-2026-12-05.json`.
+  - Cubre los casos 1–4, 12 y 19 de la sección 44, el reintento, el modo oscuro, la cabecera visible con la entrada alta y Esc.
+- **Por tipo de cuenta:** `scripts/editor-cientifico-cuentas-e2e.mjs` crea en la demostración local tres cuentas sintéticas nuevas, cada una en un contexto de navegador aislado. El envío también se intercepta. Resultado: 3/3 y 0 errores de consola. Evidencia: `evidencias/integraciones/editor-cientifico-cuentas-2026-12-05.json`.
+
+  | Cuenta | Llega al Tutor desde su menú | Derechos del Tutor (base local) | Categoría inicial en «Repaso general» | Examen y experiencia |
+  |---|---|---|---|---|
+  | Estudiante preuniversitario | Nuevo estudio, Mis cursos, Exámenes | General 60/60, técnica 15/15 | Álgebra (nivel) | Cálculo (disciplina) |
+  | Docente libre | Nuevo estudio (en Herramientas) | General 60/60, técnica 15/15 | Básico (sin perfil académico) | Cálculo |
+  | Superadministración | Sin entrada: su menú es Verificaciones y Configuración; abre la pantalla por su URL | General 60/60, técnica 15/15 | Cálculo (nivel universitario) | Cálculo |
+
+  En las tres, Σ inserta la fracción y el mensaje sale como `Simplifica \(\frac{1}{x+1}\)`.
+- **Corregido en esta verificación:** una cuenta sin perfil académico (el docente) recibía datos nulos de `/usuarios/me/perfil-academico` y la pantalla registraba un `TypeError` en la consola. Ahora queda sin nivel.
+- **Repetida la verificación principal** sobre esa compilación: 18/18 y 0 errores de consola.
+  - La espera del reintento pasó de 600 ms fijos a un sondeo de hasta 5 s: en la primera corrida tras compilar el reenvío tardó más.
+  - El tiempo de apertura depende de la carga del equipo: 1 086–1 190 ms en local con carga normal y 5 792 ms con la CPU al 94 %.
+- **Regresión tras los cambios:** `tsc` y ESLint correctos; unitarias y de arquitectura 384/384.
+- **Gitleaks** sobre los archivos de la entrega: sin hallazgos.
+- **Carga diferida.** El panel y el catálogo forman un fragmento aparte (27 836 B; 9 709 B con gzip) que se descarga al abrir Σ.
+
+  | Fragmento de la pantalla de estudio | Bytes | Con gzip |
+  |---|---|---|
+  | Antes de la carga diferida | 185 175 | 58 271 |
+  | Después | 122 389 | 38 270 |
+
+  Entre compilaciones los límites de los fragmentos pueden moverse, así que la diferencia no es solo del editor.
+
+**Corregido tras las capturas:**
+- la cabecera del panel quedaba bajo la barra superior cuando la entrada tenía aviso y fichas;
+- Esc solo cerraba desde un campo;
+- faltaba un espacio tras una expresión al final del texto;
+- la casilla exterior se resaltaba como una fila de la matriz;
+- «Insertar» pasaba a otra línea en pantallas táctiles.
+
+**Hallazgo ajeno a esta entrega.** El README indica una contraseña de demostración que no coincide con la que siembran `scripts/sembrar-demo.mjs` y los demás scripts (`DEMO_CONTRASENA`). Hay cambios de otra sesión pendientes en el README, así que no se editó.
+
+**Límites y pendientes:**
+- La vista no es WYSIWYG: se escribe en la casilla activa y la expresión se dibuja arriba.
+- El Tutor y el historial reciben LaTeX dentro de `pregunta`, no el árbol (API 12.15).
+- El campo de «Nuevo estudio» (`EmpezarTema`) no tiene Σ: la primera pregunta es texto.
+- El editor aún no está en «Insertar ecuación» de la pizarra (entrega 2). Está en el estudio de los temas de un examen; las restricciones de un examen sin asistencia, aplicadas por el backend, son de la entrega 6.
+- Las preferencias del teclado viven en `localStorage` (no son trabajo académico).
+- Entregas 2–6 pendientes.
+- Sin commit, push ni despliegue.

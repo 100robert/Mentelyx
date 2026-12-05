@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { NivelEducativo, PerfilAcademico } from '@mentelyx/contratos';
 import { BloqueVista, deRespuesta, interaccionInicial, NOMBRE_TIPO, tituloDePregunta, type Accion, type Bloque, type EstadoEspacio } from '@/features/bloques';
+import { disciplinaDeTexto } from '@/features/editor-cientifico';
 import { FormularioFuente, SelectorFuente } from '@/features/espacios';
 import {
   accionesPara,
@@ -297,6 +299,24 @@ export function EspacioEstudio(props: {
     sinTexto,
   });
   const foco = enFoco[0]?.titulo && enFoco[0].origen !== 'tutor' ? enFoco[0].titulo : props.titulo;
+  // El teclado científico abre en la categoría del tema, de su carpeta o examen, o del bloque en foco (cálculo, química…);
+  // si nada lo indica, en la del nivel educativo del perfil. Solo orienta: ninguna categoría se oculta.
+  const disciplina = disciplinaDeTexto([props.titulo, foco, ...props.migas.map((m) => m.texto)].join(' '));
+  const [nivel, setNivel] = useState<NivelEducativo | null>(null);
+  useEffect(() => {
+    if (!conTutor) return;
+    let vivo = true;
+    // Una cuenta sin perfil académico (docente, administración) no tiene nivel: la API responde sin datos o con error.
+    void apiCliente<PerfilAcademico | null>('/usuarios/me/perfil-academico')
+      .then((p) => {
+        if (vivo) setNivel(p?.nivelEducativo ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [conTutor]);
+  const contextoCientifico = useMemo(() => ({ disciplina, nivel }), [disciplina, nivel]);
 
   /* ------------------------------------------------- sesiones */
   const asegurarConversacion = useCallback(async () => {
@@ -313,14 +333,16 @@ export function EspacioEstudio(props: {
   }, [conversacionId, props.tutor.superficie, props.tutor.espacioId, props.tutor.examen, props.sesiones, claveMemoria]);
 
   /* --------------------------------------------------- enviar */
-  async function enviar(accion?: AccionRapida) {
+  /** `compuesto`: el texto del campo con sus expresiones ya escritas como `\(LaTeX\)` (lo arma la entrada del Tutor). */
+  async function enviar(accion?: AccionRapida, compuesto?: string) {
     if (enviando || !conTutor) return;
     if (accion === 'revisar' && lineasElegidas.length === 0) {
       setGuiaIntento(true);
       return;
     }
-    if (!accion && !pregunta.trim()) return;
-    const c = componerConsulta({ texto: accion ? '' : pregunta, modo, accion, contexto: contexto(), foco, pantalla: props.tutor.contexto, asistencia });
+    const texto = compuesto ?? pregunta;
+    if (!accion && !texto.trim()) return;
+    const c = componerConsulta({ texto: accion ? '' : texto, modo, accion, contexto: contexto(), foco, pantalla: props.tutor.contexto, asistencia });
     const completaPregunta = textoElegido ? `${c.pregunta}\n\nFragmento que seleccioné: «${textoElegido}»`.slice(0, MAX_PREGUNTA) : c.pregunta;
     if (!pendiente.current || pendiente.current.pregunta !== completaPregunta) pendiente.current = { clave: nuevaClave(), pregunta: completaPregunta };
     setError(null);
@@ -732,9 +754,10 @@ export function EspacioEstudio(props: {
           enviando={enviando}
           error={errorEntrada}
           aviso={avisoEntrada}
-          alEnviar={(a) => void enviar(a)}
+          alEnviar={(a, texto) => void enviar(a, texto)}
           alCancelar={() => control.current?.abort()}
-          alReintentar={() => void enviar()}
+          alReintentar={(texto) => void enviar(undefined, texto)}
+          contextoCientifico={contextoCientifico}
           modo={modo}
           acciones={accionesPara(actividad, asistencia).filter((a) => a !== 'revisar' || lineas.length > 0 || actividad === 'resolucion')}
           fichas={fichas}

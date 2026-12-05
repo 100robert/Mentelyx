@@ -1268,3 +1268,20 @@ Para cada dependencia pendiente: quién la consume, qué servicio del frontend l
 **Pendiente (fuera de esta entrega):** consentimiento parental por correo, `POST …/perfil-academico/verificacion` y fuentes `CONSENTIMIENTO_PARENTAL` y `DOCUMENTO_VERIFICADO`; necesitan un proveedor de correo y la validación legal (PEND-02).
 
 **Pruebas:** `backend/src/modules/usuarios-admin/tests/perfil-academico.integration.test.ts` (8), `packages/contratos/tests/perfil-academico.test.ts` y el bloque «condición de edad y rutas ZDR» de `tutor-ia-rag/tests/tutor.unit.test.ts`. Thunder Client: tres solicitudes nuevas en «M1 · Usuarios y cuenta».
+
+### 12.15. Editor científico: lo que usa y los contratos pendientes (05/12/2026; propuestas, sin implementar)
+
+La entrega 1 del editor científico (diseño de interfaces, 16) **no cambia ningún contrato**:
+- el mensaje se envía por `POST /tutor/consultas` como hoy, en `pregunta`;
+- cada expresión va como `\(LaTeX\)` dentro del límite de 4 000 caracteres (`MAX_PREGUNTA`);
+- la API no recibe el árbol del editor ni lo valida.
+
+Lo siguiente son **propuestas** para las entregas 2 a 5. El módulo dueño las acepta, las ajusta o las rechaza; mientras tanto, la interfaz no las simula.
+
+| Capacidad | Dueño | Contrato propuesto | Validaciones y límites | Entrega |
+|---|---|---|---|---|
+| **Expresión estructurada en el mensaje** | M6 | Campo opcional `expresiones[{ marca: 1..10, latex, version: 1 }]` en `ConsultaTutorRequest`, además de `pregunta` | LaTeX ≤ 2 000 caracteres por expresión. La API vuelve a sanear (sin `\html*`, `\href`, `\url` ni `\includegraphics`) y limita la profundidad. El historial devuelve la misma lista para reabrirlas editables | 2 |
+| **Objeto científico en la pizarra** | M6 (capa de trabajo, 12.12) | Tipo `EXPRESION` en la capa de trabajo: `{ id, latex, posicion, version }` | Los mismos límites. Se guarda en la capa de trabajo, nunca en `localStorage` | 2 |
+| **Imágenes y documentos adjuntos al Tutor** | M6 y M2 | Hoy el «+» adjunta fuentes de M2. Adjuntar una imagen a una consulta necesita su propio contrato: subida a R2 con tipo y tamaño validados, moderación y uso por el proveedor del modelo | Pendiente de una evaluación de costo y privacidad | 5 |
+| **Preferencias del editor** | M1 | `GET\|PUT /usuarios/me/preferencias/editor` → `{ favoritos[≤ 24 ids], categoriaPreferida, tecladoVisible }` | Ids del catálogo del teclado. Reemplaza el `localStorage` actual solo para sincronizar entre dispositivos | 4 |
+| **Restricciones del editor en exámenes** | M3 | `reglasIntegridad.editor`: `{ plantillasPermitidas[], modoLatex: boolean }` | La API rechaza en las respuestas lo que no esté permitido; ocultarlo con CSS no basta (sección 35) | 6 |

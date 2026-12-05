@@ -920,3 +920,186 @@ El intento no cambia y queda en la pregunta guardada. Mentelyx no interpreta la 
 **Trabajo anclado:** lo que se escribe sobre un bloque o debajo de él, dentro del ancho de la columna, se ancla a ese bloque. Se mueve con él, sigue alineado con el zoom, y la pizarra le reserva espacio debajo, como en un cuaderno, para que una respuesta nueva del Tutor nunca caiga encima del intento. Lo que se escribe fuera de la columna es trabajo libre.
 
 **Guardado:** el contrato y lo que no se guarda están en el diseño de API, 12.12.
+
+## 16. Editor científico en el asistente (05/12/2026, entrega 1 del refinamiento científico)
+
+Primera entrega de la especificación «Refinamiento del editor científico, experiencia pedagógica y personalización» (secciones 22–45). Amplía el asistente que ya existe: no hay otro chat, otra pizarra ni otro campo de mensaje.
+
+**Alcance comprobado (sección 22).**
+- Rige ADR-093 con ADR-099.
+- El editor es una funcionalidad reutilizable (`features/editor-cientifico`) y no habilita Comunidad, Studio ni Aulas Live.
+- Las entregas 2 a 6 (objetos científicos en la pizarra, laboratorio con gráficas, personalización, integraciones y validación completa) quedan pendientes.
+
+### 16.1. Dónde está y cómo se abre
+
+- **Botón Σ junto al «+»** en la entrada del Tutor. El «+» sigue siendo el único sitio para adjuntar fuentes y recursos; no se duplica.
+- **Pantallas:** todas las que montan el asistente (`EspacioEstudio`):
+  - el tema (`/espacios/[id]`) y la sesión del Tutor (`/tutor/[id]`);
+  - el tema de un examen (`/examenes/[slug]/estudiar/[tema]`);
+  - la experiencia de aprendizaje (`/aprendizaje/experiencias/[slug]`).
+
+  Ninguna lo desactiva.
+- **Cuentas:** el editor no depende del tipo de cuenta. Lo ven el estudiante, el docente y la superadministración en cuanto tienen el Tutor; la API decide el acceso al Tutor con los derechos del plan (`/suscripciones/me/derechos`), no la interfaz.
+- **Escritorio y tableta:** un panel flotante justo encima del campo, con el alto limitado al espacio libre sobre la entrada (su cabecera no queda oculta cuando la entrada lleva avisos o fichas). **Móvil (< 48 rem) y pantallas bajas (< 34 rem de alto, un teléfono apaisado):** un panel inferior con altura máxima del 80 % de la pantalla. No hay teclados permanentes: el teclado científico vive dentro del panel y se puede ocultar.
+- **Selección previa:**
+  - si se selecciona una expresión (①) y se pulsa Σ, se edita;
+  - si se selecciona texto (por ejemplo `x^2 + 1`), se convierte en una expresión editable.
+- **Foco:** al cerrar o insertar, el foco y el cursor vuelven al campo, en el punto donde estaban (o justo después de la expresión insertada, con un espacio detrás si está al final para seguir escribiendo). Pulsar el dibujo de la expresión o una tecla no quita el foco de la casilla que se está editando. Esc cierra el panel desde cualquiera de sus controles.
+
+### 16.2. Mensaje compuesto (sección 25)
+
+- **Marcas en el campo:** el campo sigue siendo un `<textarea>`; cada expresión ocupa en él una marca (①…⑩, hasta 10 por mensaje) con texto antes, entre y después.
+  - Borrar la marca quita la expresión; una marca pegada sin expresión se descarta.
+- **Fichas:** debajo de las fichas de contexto se ven las expresiones dibujadas. Pulsar una la edita y la «×» la quita.
+- **Envío:**
+  - cada marca se escribe como `\(LaTeX\)`; la conversación la dibuja con KaTeX y el Tutor la lee como LaTeX;
+  - si con las fórmulas el mensaje pasa de 4 000 caracteres, se avisa y no se envía.
+- **Vuelta a la estructura:** una pregunta preparada o un reintento con `\(…\)` vuelve a tener expresiones editables (`deserializarMensaje`). La estructura se guarda como árbol, nunca como imagen.
+- **Por qué no `contenteditable`:**
+  - la selección y el deshacer son frágiles en los navegadores móviles;
+  - entra HTML pegado;
+  - complica a los lectores de pantalla.
+
+  El modelo de marcas conserva el campo nativo con sus atajos, la corrección ortográfica y el teclado del sistema.
+
+### 16.3. Plantillas editables (sección 27)
+
+- **Modelo:**
+  - cada expresión es un árbol de casillas (`Ranura`) y plantillas (`Plantilla`); cada casilla se edita con un campo nativo;
+  - el dibujo es KaTeX con `\htmlData` solo para marcar las casillas (`trust` limitado a ese comando y con el texto de la persona escapado);
+  - las casillas se eligen con el puntero o con Tab y Mayús + Tab;
+  - en el campo de una casilla, cada plantilla anidada aparece como ▢ y la ayuda la nombra («▢ = determinante: escribe antes o después; Tab entra en ella»).
+- **Plantillas:**
+  - fracción, potencia, subíndice, raíz cuadrada y n-ésima;
+  - integrales indefinida, definida, doble, triple, de línea, cerrada y de superficie, con límites y diferenciales editables;
+  - límite, derivada de orden n, derivada parcial, sumatoria y productoria;
+  - matriz con filas, columnas y delimitador (paréntesis, corchetes, barras o llaves) y determinante;
+  - sistema de ecuaciones y función por tramos;
+  - vector en columna, en fila o con ángulos;
+  - acentos (vector, gorro, barra, punto), valor absoluto, norma y agrupaciones;
+  - fórmula química (`\ce`, con mhchem).
+- **Opciones de la plantilla activa:** filas, columnas, tipo de integral, orden de la derivada o notación. Cambiarlas conserva lo ya escrito en las casillas que siguen existiendo.
+- **Modo LaTeX** para quien lo prefiere:
+  - al volver al modo visual, lo que no se reconoce queda como un trozo LaTeX intacto (por ejemplo `\binom` u `\overbrace`), con aviso, y no se pierde nada;
+  - el LaTeX escrito a mano también se analiza: `\int_0^1 x\,dx`, `\sen x`, `\begin{bmatrix}…`.
+- **Escritura directa:**
+  - `^` y `_` crean potencia y subíndice con lo anterior;
+  - `\nombre` seguido de espacio inserta el símbolo o la plantilla (`\alpha`, `\int`, `\frac`);
+  - Ctrl + / crea una fracción con lo seleccionado.
+
+### 16.4. Teclado científico (sección 26)
+
+- **Uno solo y configurable:**
+  - búsqueda por nombre o significado, sin tildes («pertenece», «integral triple»);
+  - recientes y favoritos;
+  - nueve categorías: básico, álgebra, cálculo, matrices y vectores, griego, conjuntos y lógica, relaciones y flechas, física y química;
+  - 47 plantillas con vista previa, además de los símbolos.
+- **Categoría inicial, por orden:**
+  1. la de la plantilla activa;
+  2. la disciplina que sugieren el título del tema, el bloque en foco y las migas (por ejemplo, «Cálculo diferencial» → cálculo; `disciplinaDeTexto`);
+  3. la última que usó la persona;
+  4. el nivel académico del perfil (`GET /usuarios/me/perfil-academico`): universitario → cálculo; preuniversitario y secundaria → álgebra.
+
+  Sin ninguna de estas señales se abre en «Básico»: es el caso de una cuenta sin perfil académico (docente o administración) en un tema de título neutro. El nivel nunca oculta herramientas avanzadas.
+- **Inserción y navegación:** las teclas insertan en el cursor y nunca reemplazan la expresión entera. Se recorren con las flechas (un solo punto de tabulación).
+- **Atajos documentados en el propio panel:**
+  - Tab y Mayús + Tab; ← y → en los bordes;
+  - `^`, `_`, Ctrl + /, `\nombre` + espacio;
+  - Ctrl + Z y Ctrl + Y; Enter inserta; Esc cierra.
+- **Preferencias del teclado:** recientes, favoritos, la última categoría y si se muestra se guardan en `localStorage` (`mentelyx.editor-cientifico`). Son comodidades de la interfaz, no trabajo académico (sección 40). Sincronizarlas entre dispositivos es parte de la entrega 4 (API, 12.15).
+
+### 16.5. Seguridad, rendimiento y accesibilidad (secciones 41 y 42)
+
+- **Seguridad:**
+  - sin `eval` ni `Function`;
+  - KaTeX con `trust: false` en la conversación y `maxExpand: 1000` y `maxSize: 10`;
+  - el LaTeX escrito a mano pasa por un saneado que quita `\html*`, `\href`, `\url` e `\includegraphics`.
+- **Límites:**
+
+  | Límite | Valor |
+  |---|---|
+  | Caracteres por casilla | 200 |
+  | Niveles de anidación | 8 |
+  | Plantillas por expresión | 60 |
+  | LaTeX por expresión (caracteres) | 2 000 |
+  | Matrices | 10 × 10 |
+  | Ecuaciones en un sistema o tramos | 8 |
+  | Componentes de un vector | 6 |
+
+  Superar un límite muestra un mensaje claro y no rompe la expresión. Una expresión incompleta dice qué falta («Falta completar: numerador (fracción)»).
+- **Rendimiento (carga diferida):**
+  - el panel y el catálogo del teclado se descargan la primera vez que se abre el editor, o antes, al acercar el puntero o el foco a Σ;
+  - con la pantalla solo se cargan el modelo, el LaTeX (para dibujar las fichas y recuperar las fórmulas de un texto) y la disciplina sugerida;
+  - KaTeX y mhchem se cargan al abrir el editor o al dibujar una fórmula, no con el asistente, y `FormulaSegura` carga mhchem sola cuando la fórmula contiene `\ce`.
+- **Accesibilidad:**
+  - el dibujo es decorativo (`aria-hidden`);
+  - cada expresión tiene una lectura en español (`aLectura`; por ejemplo, «integral triple de 0 a pi, … respecto de z, luego y, luego x»), anunciada en el panel y en su ficha;
+  - las casillas tienen etiqueta («Límite superior de la integral exterior»);
+  - las teclas tienen nombre;
+  - con puntero grueso, las teclas y los botones de filas y columnas miden 44 px.
+
+### 16.6. Decisión de arquitectura: KaTeX y el modelo propio; MathLive sigue abierto
+
+**Estado (05/12/2026).** El propietario aceptó provisionalmente la implementación actual y **no da por cerrado** el descarte de MathLive. La experiencia final debe permitir escribir matemáticas con naturalidad sin saber LaTeX. Falta comprobar la comodidad de las casillas con expresiones anidadas y procedimientos largos. El tamaño de una biblioteca no basta por sí solo para descartarla.
+
+**Lo que se hizo en la entrega 1:**
+- **KaTeX ya estaba en el proyecto** (0.19.1, MIT) y su salida es la misma que dibuja la conversación.
+- **Modelo propio:** casillas con campos nativos, sin dependencias nuevas.
+- **Sin servicio Python o SymPy:** no se necesita en esta entrega; requeriría una evaluación de arquitectura aparte.
+
+**Comparación.** Lo de MathLive procede de su documentación pública y de los metadatos de npm (0.111.4, MIT, modificado el 31/10/2026). No se instaló ni se midió en Mentelyx.
+
+| Criterio | Editor actual (casillas) | MathLive con carga diferida |
+|---|---|---|
+| Edición directa | No es WYSIWYG: se escribe en la casilla activa y la expresión se dibuja arriba; lo anidado aparece como ▢ | Campo matemático WYSIWYG (`<math-field>`): se escribe sobre la fórmula, con atajos en línea (`/` crea una fracción) |
+| Expresiones anidadas y procedimientos largos | Correcto para plantillas; con mucho anidamiento hay que entrar casilla por casilla (Tab) | Previsiblemente más cómodo; falta comprobarlo con estudiantes |
+| Teclado | Teclado propio integrado, con búsqueda, recientes, favoritos y categoría por contexto | Teclado virtual con distribuciones configurables: se podría alimentar con el catálogo de `teclado.ts` en vez de tener dos teclados |
+| Accesibilidad | Campos nativos con etiqueta por casilla, lectura en español (`aLectura`) y dibujo decorativo | Ofrece descripción hablada y ARIA propios; habría que verificar el español y los lectores de pantalla |
+| Táctil | Teclado del sistema (con corrector, dictado y escritura en otro idioma) más el teclado propio; botones de 44 px | Diseñado para táctil con su teclado virtual; hay que ver cómo convive con el teclado del sistema |
+| Mantenimiento | Código propio: unas 2 650 líneas (con la hoja de estilos) y 67 pruebas que mantiene Mentelyx | Dependencia externa activa; las actualizaciones y los cambios de API son ajenos |
+| Licencia | Propia; KaTeX es MIT | MIT |
+| Rendimiento | Fragmento diferido de 27,8 kB (9,7 kB con gzip) más KaTeX; abre en unos 1,1 s en local | Sin medir. Su paquete en npm ocupa 5,8 MB sin comprimir (KaTeX, 4,0 MB), que no equivale a lo que descarga el navegador: habría que medir el fragmento real |
+| Integración | Componentes React y CSS con los tokens de la marca; CSP sin cambios | Elemento personalizado con shadow DOM, sus propias fuentes y sonidos (desactivables) y su gestión del foco; hay que revisar la CSP de estilos y fuentes y el tema |
+
+**Desacoplamiento para sustituir la edición más adelante.** El modelo (`Ranura`, `aLatex` y `deLatex`), el mensaje compuesto (`mensaje.ts`), la lectura y el teclado son independientes de la superficie de edición (`VistaEditable` y las casillas). `EditorCientifico` solo recibe `inicial` y devuelve la expresión en `alConfirmar`. Un campo MathLive podría sustituir la superficie tras esa misma interfaz, sin tocar el asistente ni la pizarra: entraría y saldría como LaTeX, que `deLatex` ya convierte al árbol.
+
+**Siguiente paso propuesto (no ejecutado).** Una prueba acotada de MathLive con carga diferida, sin incorporarla al producto. Mediría:
+- el fragmento descargado;
+- la compatibilidad con la CSP;
+- el español en los lectores de pantalla;
+- la experiencia en móvil;
+- los casos de la sección 44.
+
+Se decide después de la entrega 2 y con la revisión de la interfaz por parte del propietario.
+
+### 16.7. Pruebas y límites conocidos
+
+- **Pruebas:** `features/editor-cientifico/tests/editor.unit.test.ts`, 67 pruebas. Cubren:
+  - la integral triple escrita sin LaTeX y sus límites editados después;
+  - la matriz redimensionada y una celda editada;
+  - el texto con dos expresiones;
+  - la ida y vuelta LaTeX ↔ árbol y el dibujo con KaTeX de cada plantilla del teclado;
+  - los límites, la búsqueda y la categoría por contexto.
+- **En el navegador:** `scripts/editor-cientifico-e2e.mjs`, sobre la demostración local, con el envío al Tutor interceptado. Resultado: 18/18 comprobaciones y 0 errores de consola. Cubre:
+  - los casos 1–4, 12 y 19 de la sección 44 (escritorio, tableta 820 × 1180 y móvil 390 × 844, táctiles);
+  - el reintento, el modo oscuro, la cabecera visible y Esc.
+
+  Evidencia: `docs/05-evaluacion-arquitectonica/evidencias/integraciones/editor-cientifico-2026-12-05.json`.
+- **Por tipo de cuenta:** `scripts/editor-cientifico-cuentas-e2e.mjs`, solo contra la demostración local, con cuentas sintéticas nuevas (`@ejemplo.test`) en contextos de navegador aislados: estudiante preuniversitario, docente libre y superadministración (aprovisionada con `scripts/aprovisionar-superadmin.mjs`). Para cada una comprueba:
+  - el tipo de cuenta en `/auth/sesion` y los derechos del Tutor;
+  - Σ en un tema nuevo, la categoría inicial y el mensaje compuesto enviado como `\(…\)`;
+  - Σ en el tema de un examen y en una experiencia, donde la disciplina abre «Cálculo».
+
+  Resultado: 3/3 y 0 errores de consola. Estudiante: «Álgebra» por el nivel. Docente sin perfil académico: «Básico». Superadministración universitaria: «Cálculo». Evidencia: `docs/05-evaluacion-arquitectonica/evidencias/integraciones/editor-cientifico-cuentas-2026-12-05.json`.
+- **Acceso desde el menú de cada entorno:**
+  - el estudiante llega al Tutor por «Nuevo estudio», «Mis cursos» y «Exámenes»;
+  - el docente, por «Nuevo estudio»;
+  - la superadministración no tiene entrada al aprendizaje en su menú y solo llega abriendo la pantalla por su URL.
+
+  Estos menús son los del rediseño por entornos, que está en la copia de trabajo y pendiente de aprobación: la verificación por cuenta se ejecutó sobre esa copia. El editor no depende del menú; sin el rediseño, las pantallas son las mismas.
+- **Limitaciones:**
+  - la vista del editor no es un campo WYSIWYG: se escribe en la casilla activa y la expresión se dibuja arriba;
+  - el Tutor recibe LaTeX, no el árbol, y el historial guarda el texto con `\(…\)` (la persistencia estructurada es un contrato pendiente, API 12.15);
+  - el campo de «Nuevo estudio» («¿Qué quieres aprender hoy?», `EmpezarTema`) no tiene Σ: la primera pregunta es texto y el editor aparece en cuanto se abre el tema;
+  - el editor todavía no está en el diálogo «Insertar ecuación» de la pizarra (entrega 2);
+  - está en el estudio de los temas de un examen, pero las restricciones de un examen sin asistencia, que debe aplicar el backend (sección 35), son de la entrega 6.
